@@ -356,16 +356,29 @@ body:has(.pl-figure-host) #literaturePane{max-width:1430px}
  let linkedSample=null;
  const sampleRequested=new URLSearchParams(location.search).get('sample')==='figure-8a';
  const tryPaper=action(plateInfo,'公开论文试读',async()=>{
-  tryPaper.disabled=true;
+  tryPaper.disabled=true;tryPaper.setAttribute('aria-busy','true');
+  PaperUI.set(tryPaper,'正在载入…','Loading…');
   try{
    const response=await fetch('./media/2007.08902.pdf');
    if(!response.ok)throw Error();
-   const blob=await response.blob();
+   // The sample is about 12 MB: count the bytes so the click visibly does something.
+   const total=response.headers.get('content-encoding')?0:Number(response.headers.get('content-length'))||0;
+   let blob;
+   if(total&&response.body){
+    const reader=response.body.getReader(),chunks=[];let got=0,shown=-1;
+    for(;;){
+     const {done,value}=await reader.read();if(done)break;
+     chunks.push(value);got+=value.byteLength;
+     const pct=Math.min(99,Math.floor(got/total*100));
+     if(pct!==shown){shown=pct;PaperUI.set(tryPaper,'正在载入 '+pct+'%','Loading '+pct+'%')}
+    }
+    blob=new Blob(chunks,{type:'application/pdf'});
+   }else blob=await response.blob();
    const sample=new File([blob],'2007.08902.pdf',{type:'application/pdf',lastModified:0});
    if(sampleRequested)linkedSample=sample;
    enqueue([sample],'main');
   }catch{notice('文件读取失败，请选择本地主文。','warn')}
-  finally{tryPaper.disabled=false}
+  finally{tryPaper.disabled=false;tryPaper.removeAttribute('aria-busy');PaperUI.set(tryPaper,'公开论文试读')}
  },'folio-open');
  intake.append(feedback);
  const overview=add(mountBox,'details',undefined,'card recognition');overview.hidden=true;
