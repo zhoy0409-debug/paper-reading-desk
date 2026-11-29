@@ -226,3 +226,14 @@
 .paper-language-status:not(.paper-language-loading)>i>b{animation:figure-reading-pulse 1.2s ease-in-out infinite alternate}
 @media(prefers-reduced-motion:reduce){.paper-language-status>i>b{animation:none;transition:none}}
 @media(max-width:680px){.paper-language-status>i{display:none}}
+
+/* A whole figure's place in the talk, under its title. Panels keep their own button. */
+#literaturePane .compare-bar .st-figure-slide{display:inline-flex;align-items:center;min-height:26px;margin:4px 0 0;padding:0 10px;border:0;border-radius:6px;background:var(--accent);color:#fff;font:550 12.5px/1 var(--sans);white-space:nowrap;cursor:pointer}
+#literaturePane .compare-bar .st-figure-slide:hover{background:var(--accent-strong)}
+#literaturePane .compare-bar .st-figure-slide.st-in-deck{padding:0;background:none;color:var(--link)}
+#literaturePane .compare-bar .st-figure-slide.st-in-deck::after{content:"›";margin-inline-start:4px}
+#literaturePane .compare-bar .st-figure-slide.st-in-deck:hover{text-decoration:underline;text-underline-offset:3px}
+#literaturePane .rq-focused:not(.source-shown) .st-figure-slide,
+#literaturePane .source-shown .st-figure-slide,
+#literaturePane .frw-visual:has(.pd-drawing) .st-figure-slide,
+#literaturePane .compare-bar .st-figure-slide[hidden]{display:none}
