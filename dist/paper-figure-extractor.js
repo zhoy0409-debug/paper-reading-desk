@@ -1183,18 +1183,21 @@ async function scan(file,options={}){
     return null;
    },
    // Caller-provided, visually verified page coordinates. Never identifies a panel on its own.
-   renderRegion(page,bounds,{quality='screen'}={}){
+   renderRegion(page,bounds,{quality='screen',isCurrent}={}){
     const {x,y,width,height}=bounds??{};
     if(!Number.isSafeInteger(page)||page<1||page>pdf.numPages||
       ![x,y,width,height].every(Number.isFinite)||x<0||y<0||width<=0||height<=0||x+width>1.000000001||y+height>1.000000001)
      return Promise.reject(Error('所选原文区域超出该页范围。'));
     return serialized(async()=>{
      check();if(disposed)throw stop();
+     // A reader can leave several panels while their full-resolution crops are queued.
+     if(isCurrent && !isCurrent())return null;
      const original=await pdf.getPage(page),view=original.getViewport({scale:1});
      const region={x0:x*view.width,y0:y*view.height,x1:Math.min(1,x+width)*view.width,y1:Math.min(1,y+height)*view.height};
      try{original.cleanup();}catch{}
      const result=await paint(page,region,quality);
      if(result)return {...result,provenance:'explicit-region'};
+     if(isCurrent && !isCurrent())return null;
      return paint(page,null);
     });
    },

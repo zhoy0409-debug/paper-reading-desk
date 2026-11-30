@@ -545,8 +545,8 @@
         if(closed||!isCurrent())return [];
         let c=canvas;
         if(!c){
-          const pic=await session.renderRegion(page,box,{quality:'slide'});
-          if(!isCurrent()||pic.mode!=='crop')return [];
+          const pic=await session.renderRegion(page,box,{quality:'slide',isCurrent});
+          if(!isCurrent()||pic?.mode!=='crop')return [];
           const bitmap=await createImageBitmap(pic.blob);
           c=document.createElement('canvas');c.width=bitmap.width;c.height=bitmap.height;
           try{c.getContext('2d').drawImage(bitmap,0,0)}finally{bitmap.close()}
