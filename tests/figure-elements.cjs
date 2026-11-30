@@ -53,6 +53,22 @@ assert(!sources.some(s=>s.text.includes('reference')));
 const key=explain({text:'Arm B'},{caption:experiment.caption,page:3,sources,series:true});
 assert.deepEqual([key[1],key[4],key.quote],['Legend · Arm B',4,'Arm B represents the calibrated detector.']);
 assert.equal(FigureElements.labelPassage('Arm B',sources,()=>{throw Error('nearer page overrode local evidence')},3).quote,key.quote);
+const different=[{key:'results',rows:[{page:4,text:'Arm B represents a reference sensor in Fig. 3B.'}]}];
+const sharedLookup=FigureElements.paperPassages(different);
+assert.match(sharedLookup('Arm B',4,'F:3').quote,/reference sensor/);
+assert.equal(sharedLookup('Arm B',4,'F:3',null),null);
+assert.equal(sharedLookup('Arm B',4,'F:3','a'),null);
+assert.match(sharedLookup('Arm B',4,'F:3','b').quote,/reference sensor/);
+const between=FigureElements.paperPassages([{key:'methods',rows:[
+  {page:1,text:'Detector overview A B Probe Probe'},
+  {page:2,text:'Time lag denotes the delay between successive measurements.'},
+  {page:3,text:'Signal denotes a change in the voltage.'},
+  {page:4,text:'Signal denotes the instantaneous current.'}]}]);
+assert.equal(between('Probe',1,'F:1',null),null);
+assert.equal(between('Signal',3,'F:1',null),null);
+assert.match(between('Time lag',2,'F:1',null).quote,/delay/);
+assert(!FigureElements.panelSources(experiment,null).some(s=>s.text.includes('reference')));
+assert.equal(FigureElements.labelPassage('High dose cell density',[{page:1,text:'The low dose increases cell density.'}],null,1),null);
 assert.equal(explain({text:'Scratch'},{caption:'Wound closure in a scratch assay.',page:1}),null);
 const proteinCaption={kind:'小图图注',page:6,text:'Micrographs of wild-type and variant cells in control and treatment conditions.'};
 const words=['Wild Type','Enz_Q27R','Enz_R28Q'].map((text,i)=>({text,x0:.2+i*.28,x1:.4+i*.28,y0:.09,y1:.12}));

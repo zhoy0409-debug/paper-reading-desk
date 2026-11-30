@@ -82,6 +82,38 @@ const figureRef=/(?:\b(?:fig(?:ure)?s?)\.?\s*|图\s*)(S?\d+[a-z]?(?:\s*[-–]\s*
 const concentration=/(?:\d+(?:\.\d+)?|\.\d+)\s*(?:(?:[fpnumµμk]?g|[fpnumµμ]?mol)\s*\/\s*(?:[mdµμu]?L)|[fpnumµμ]?M)(?![a-zA-Z])/g;
 const matches=(s,re,key)=>Array.from(s.matchAll(re),key).sort().join('|');
 const figures=s=>matches(s,figureRef,m=>m[1].toLowerCase().replace(/\s/g,'').replace(/–/g,'-'));
+const tableRef=/(?:\btab(?:le)?s?\.?\s*|表\s*)(S?\d+[a-z]?)(?![a-z\d])/gi;
+const tables=s=>matches(s,tableRef,m=>m[1].toLowerCase());
+const countWords='one two three four five six seven eight nine ten'.split(' ');
+const hanCounts='一二三四五六七八九十';
+const countedNouns=[
+  ['groups?|cohorts?', '(?:个|支)?(?:小组|组别|组(?![分件织装成])|队列)'],
+  ['samples?|specimens?', '(?:份|个|种)?(?:样本|样品|标本)'],
+  ['(?:independent )?experiments?', '(?:项|次|个)?(?:独立的?)?(?:实验|试验)'],
+  ['structural (?:moieties|units?|components?)', '(?:个|种|类)?结构(?:单元|基团|部分|组分)']
+];
+function quantitiesAgree(source,target){
+  // Compare counts with their nouns before comparing the full set of signed numbers.
+  // "two groups, three samples" must not license swapping the two values.
+  for(const [en,zh] of countedNouns){
+    const counts=[],translated=[];
+    const english=new RegExp('\\b('+countWords.join('|')+'|\\d+)\\s+(?=(?:'+en+')\\b)','gi');
+    source=source.replace(english,(original,value)=>{
+      const n=String(countWords.indexOf(value.toLowerCase())+1||value);
+      counts.push(n);return original.replace(value,n);
+    });
+    if(!counts.length)continue;
+    const chinese=new RegExp('(?<![零〇一二两三四五六七八九十百千万\\d.])([一二两三四五六七八九十]|\\d+)\\s*(?='+zh+')','gu');
+    target=target.replace(chinese,(original,value)=>{
+      const n=String(value==='两'?2:hanCounts.indexOf(value)+1||value);
+      translated.push(n);return original.replace(value,n);
+    });
+    if(counts.sort().join('|')!==translated.sort().join('|'))return false;
+  }
+  const numbers=/(?:[<>≤≥−-]\s*)?\d+(?:\.\d+)?/g;
+  const fingerprint=s=>matches(s,numbers,m=>m[0].replace(/\s/g,''));
+  return fingerprint(source)===fingerprint(target);
+}
 const concentrations=s=>matches(s.replace(/毫克/g,'mg').replace(/微克/g,'μg').replace(/纳克/g,'ng')
   .replace(/毫升/g,'mL').replace(/微升/g,'μL').replace(/升/g,'L'),concentration,m=>m[0].replace(/\s/g,'').replace(/[µu]/g,'μ'));
 const readableProse=s=>s.replace(/\bstructural moieties\b/gi,'structural units');
@@ -375,11 +407,10 @@ export async function translatePassage(original,from,translate,{field='auto'}={}
     if(/\bintegrating\b.+\bwith the processes of\b/i.test(body))
       result=result.replace(/将([^。！？]{2,100}?)与([^。！？]{2,70}?)的过程相结合/g,'将$1与$2联系起来');
     const missingSide=['left','right'].some((side,i)=>new RegExp('\\('+side+'\\)','i').test(body)&&!result.includes(i?'右':'左'));
-    const numbers=body.match(/(?:[<>≤≥−-]\s*)?\d+(?:\.\d+)?/g)||[];
-    const resultNumbers=result.match(/(?:[<>≤≥−-]\s*)?\d+(?:\.\d+)?/g)||[];
-    const equalNumbers=numbers.map(n=>n.replace(/\s/g,'')).sort().join('|')===resultNumbers.map(n=>n.replace(/\s/g,'')).sort().join('|');
+    const lostIdentifier=Array.from(body.matchAll(/\b[a-z]{1,4}\d+[a-z]?\b/g),m=>m[0])
+      .some(id=>!new RegExp('(?<![A-Za-z0-9_])'+id+'(?![A-Za-z0-9_])').test(result));
     const panelRefs=s=>Array.from(s.matchAll(/\(([a-z])\)|[（(]([a-z])[)）]|(?:图|小图)\s*([a-z])\b/gi),m=>(m[1]||m[2]||m[3]).toLowerCase()).sort().join(',');
-    const facts=missingSide||!equalNumbers||figures(body)!==figures(result)||concentrations(body)!==concentrations(result)||
+    const facts=missingSide||lostIdentifier||!quantitiesAgree(body,result)||figures(body)!==figures(result)||tables(body)!==tables(result)||concentrations(body)!==concentrations(result)||
       keys.some(k=>!result.includes(k)&&!matched.some(m=>m.original===k&&result.includes(m.value)))||
       panelRefs(body)!==panelRefs(result)||(/\b(?:not|no|without)\b/i.test(body)&&!/[无不未没非]/.test(result));
     const missingTerm=matched.some(m=>!result.includes(m.value))||terms.some(([en,zh])=>!result.toLowerCase().includes(en.toLowerCase())&&!result.includes(zh))||
@@ -412,6 +443,7 @@ export async function mapChinese(source,translate,{keepLatinNames=false,field='a
     });
     const protectedSpans=[...domain,...compounds(s,domain),
       ...Array.from(s.matchAll(figureRef),m=>({index:m.index,original:m[0],value:'图 '+m[1]})),
+      ...Array.from(s.matchAll(tableRef),m=>({index:m.index,original:m[0],value:'表 '+m[1]})),
       ...Array.from(s.matchAll(concentration),m=>({index:m.index,original:m[0],value:m[0]})),...identifiers];
     const result=[];
     for(const match of protectedSpans.sort((a,b)=>a.index-b.index||b.original.length-a.original.length)){
@@ -453,6 +485,10 @@ export async function mapChinese(source,translate,{keepLatinNames=false,field='a
         if(aligned&&han.test(aligned))result=await translatePassage(s,'en',async()=>aligned,{field});
       }
       if(result.warnings.length||!han.test(result.text)){
+        // Unaligned fragments can invent a different molecule next to a restored
+        // name. Require a verified whole-sentence or aligned translation here.
+        if(compounds(s,fieldTerms(s,field)).length)
+          throw validation(result.issues?.[0]||'terms','Compound identities could not be verified in the complete translation');
         let localized;
         try{localized=await protectedSentence(s)}
         catch(cause){

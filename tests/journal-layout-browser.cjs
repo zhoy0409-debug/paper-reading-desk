@@ -21,6 +21,14 @@ function sample(appendix='', raster=null) {
   const pages = raster ? [[
     plate(120,540),'q 1 g 50 632 460 18 re f Q',
     text(54,104,'Fig. 1 | Survey sites. A Ridge. B Hill. C Bay. D Brook. E, F Gauges. G Basin. H East. I West.',9)
+  ]] : appendix==='detectors' ? [[
+    text(54,715,'Optical detector comparison',17,'B'),
+    'q 185 0 0 128 54 360 cm /Plate Do Q','q 185 0 0 128 300 360 cm /Plate Do Q',
+    text(55,500,'A',15,'B'),text(301,500,'B',15,'B'),
+    text(92,430,'Probe',13),text(336,430,'Probe',13),
+    text(54,334,'Figure 1. Two optical instruments.',10,'B'),
+    text(54,317,'\\(A\\) Probe represents the calibrated sensor.',10),
+    text(54,301,'\\(B\\) Probe represents the reference sensor.',10)
   ]] : appendix ? [
     ...Array.from({length:43},(_,i)=>[text(54,715,'Study observations on manuscript page '+(i+1)+'.')]),
     [text(54,732,'Figure legends',14,'B'),
@@ -132,6 +140,63 @@ async function printedPanelFixture(page) {
       }finally{await fresh.close()}
     }
     console.log('End legends beyond page 42: complete series linked, incomplete and conflicting series kept on their source pages.');
+    const detectors=await browser.newPage({viewport:{width:1440,height:1000}});
+    try{
+      await detectors.goto(new URL('?lang=en',process.argv[2]).href);
+      await detectors.addLocatorHandler(detectors.locator('.gd-skip:visible'),b=>b.click());
+      await detectors.locator('input[id$="-main"]').first().setInputFiles(sample('detectors'));
+      async function check(container){
+        const hits=container.locator('.figure-click-layer button[title="Probe"]:not([data-provisional])');
+        await hits.nth(1).waitFor({timeout:45000});
+        assert.equal(await hits.count(),2);
+        const order=await hits.evaluateAll(buttons=>buttons.map((b,i)=>({i,x:parseFloat(b.style.left)})).sort((a,b)=>a.x-b.x).map(b=>b.i));
+        for(const [pos,sensor] of ['calibrated sensor','reference sensor'].entries()){
+          await hits.nth(order[pos]).click();
+          const card=container.locator('.figure-click-note:visible');
+          const quote=await card.locator('p').innerText();
+          assert.equal(quote.replace(/^\([AB]\)\s*/,''),'Probe represents the '+sensor+'.');
+          assert.equal(await card.getByText('Source p.1',{exact:true}).count(),1);
+          assert.equal(await container.locator('.figure-click-layer button[aria-pressed="true"]').count(),1);
+        }
+      }
+      await check(detectors.locator('.frw-visual'));
+      await detectors.locator('.frw-visual .frw-toolbar button').last().click();
+      const expanded=detectors.locator('.frw-modal[open]');
+      await expanded.locator('.frw-modal-controls button').filter({hasText:/^\+$/}).click();
+      await check(expanded);
+      await expanded.locator('.frw-modal-controls .frw-primary').click();
+      const dock=detectors.locator('.st-dock');
+      const editor=detectors.locator('.pc-dialog[open]');
+      async function editRight(){
+        await dock.locator('.frw-panel-tab').filter({hasText:/^B$/}).click();
+        await detectors.locator('.rq-crop:visible').click();
+        await editor.locator('.pc-surface:visible').waitFor();
+      }
+      async function returnToFigure(){
+        await editor.locator('.pc-apply').click();
+        await dock.locator('.frw-panel-tab').filter({hasText:/^Full figure$/}).click();
+      }
+      await editRight();
+      const grip=await editor.locator('[data-edge="w"]').boundingBox();
+      const box=await editor.locator('.pc-box').boundingBox();
+      const x=grip.x+grip.width/2,y=grip.y+grip.height/2;
+      await detectors.mouse.move(x,y);await detectors.mouse.down();
+      await detectors.mouse.move(x+box.width/2,y,{steps:6});await detectors.mouse.up();
+      await returnToFigure();
+      const visual=detectors.locator('.frw-visual');
+      const updated=visual.locator('.figure-click-layer button[title^="Probe"]:not([data-provisional])');
+      await updated.nth(1).waitFor();
+      const rightIndex=await updated.evaluateAll(bs=>bs.findIndex(b=>parseFloat(b.style.left)>50));
+      assert.notEqual(rightIndex,-1);
+      await updated.nth(rightIndex).click();
+      assert.match(await visual.locator('.figure-click-note:visible p').innerText(),/Adjust crop/);
+      await editRight();
+      await editor.getByRole('button',{name:'Restore detected bounds'}).click();
+      await editor.locator('.pc-surface:visible').waitFor();
+      await returnToFigure();
+      await check(visual);
+    }finally{await detectors.close()}
+    console.log('Duplicate labels open their own panel caption before and after zoom, crop correction and restoring the detected bounds.');
     const panelPage=await browser.newPage();
     try{
       await panelPage.goto(new URL('?lang=en',process.argv[2]).href);

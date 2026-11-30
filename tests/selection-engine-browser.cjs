@@ -192,7 +192,10 @@ async function verify(browser) {
   for(const [input,check] of [
     [sentence,t=>assert.match(t,/蓝光.*玻璃/)],
     [amount,t=>assert.match(t,/0\.25\s*mg\/mL.*图\s*2c/)],
-    [structure,checkStructure]
+    [structure,checkStructure],
+    ['We compared three groups.',t=>assert.match(t,/比较.{0,6}(?:三|3)\s*(?:个)?(?:小)?组/)],
+    ['The two samples were collected independently.',t=>assert.match(t,/(?:两|二|2)\s*(?:个|份)?样本/)],
+    ['Three independent experiments were conducted.',t=>assert.match(t,/(?:三|3)\s*(?:次|项|个)?独立(?:的)?实验/)]
   ]) {
     await page.locator('.selection-close:visible').click();
     const source=await selectText(page,input), result=await run(page,null,source);
