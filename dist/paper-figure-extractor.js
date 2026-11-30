@@ -609,6 +609,18 @@ function cleanTitle(meta){
  if(title.length<6||title.length>250||journalIssueLine.test(title)||/^(?:untitled|document|manuscript|microsoft word)$/i.test(title)||/\.pdf$/i.test(title))return '';
  return title;
 }
+function verifiedTitleEncoding(title,lines){
+ if(!/[ÂÃÎÏâ]/u.test(title))return title;
+ // Some PDF generators have stored UTF-8 bytes as Western text in both metadata fields.
+ const western=new TextDecoder('windows-1252').decode(Uint8Array.from({length:256},(_,i)=>i));
+ const bytes=Array.from(title,c=>c.codePointAt(0)<=255?c.codePointAt(0):western.indexOf(c));
+ if(bytes.includes(-1))return title;
+ let decoded;
+ try{decoded=new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(bytes));}
+ catch{return title;}
+ const compact=s=>s.normalize('NFC').replace(/\s+/gu,'');
+ return compact(lines.map(row=>row.text).join(' ')).includes(compact(decoded))?decoded:title;
+}
 function toPNG(canvas){
  return new Promise((ok,no)=>canvas.toBlob(b=>b?ok(b):no(Error('浏览器不能生成 PNG 预览。')),'image/png'));
 }
@@ -691,6 +703,7 @@ async function scan(file,options={}){
     if(lines.some(l=>/^Table\s+\d+\b/i.test(l.text))&&!(page.rotate%360)){
      tables.push(...DualAxis.readTables(positions(text,viewport,true),pg,viewport));
     }
+    if(pg===1&&documentTitle)documentTitle=verifiedTitleEncoding(documentTitle,lines);
     if(pg===1&&!documentTitle){
      const pool=lines.filter(l=>l.y0>viewport.height*.035&&l.y0<viewport.height*.42&&
       (l.text.length>16||(l.text.match(/\p{Script=Han}/gu)||[]).length>=8)&&l.text.length<210&&
