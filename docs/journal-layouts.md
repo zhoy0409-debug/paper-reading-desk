@@ -1,5 +1,9 @@
 # Cross-journal PDF validation
 
+## Windows update check for 0.4.24
+
+We opened the same local address in two Edge tabs. After the server switched releases, the second tab still opened the cached 0.4.23 entry page. With the 0.4.24 server it opened the new page even when both files had the same modification time. Restarting preserves the original language and port. This release uses the same PDF reading bundle as the 0.4.23 upload audit below.
+
 ## Upload results for 0.4.23
 
 The 48 PDFs from 38 journals contain 720 pages. With the same files uploaded through the browser, 0.4.22 stopped early on nine PDFs and indexed text on 665 pages. Version 0.4.23 reached all 720 pages. A separate 83-page layout test checked 2,340 consecutive records, two encodings of a two-column page, a sidebar headed References and a jump from section 2 to section 4. [Per-PDF comparison](journal-layouts-0.4.23.csv) · [File fingerprints and publisher sources](../tests/fixtures/journal-layouts.json)
