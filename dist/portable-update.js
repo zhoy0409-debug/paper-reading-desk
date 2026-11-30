@@ -10,6 +10,7 @@
   let state;
   try {state=await request();} catch {return;}
   if(!state.enabled)return;
+  const openedVersion=state.current;
   const header=document.querySelector('header.top');
   const panel=document.createElement('details');panel.className='portable-update';
   const summary=document.createElement('summary'),box=document.createElement('div'),status=document.createElement('p'),button=document.createElement('button');
@@ -29,6 +30,12 @@
   const actions={check:['检查更新','Check for updates'],install:['下载安装','Download and install'],restart:['重启并应用','Restart to apply'],reload:['刷新界面','Reload interface']};
   const localized=(words)=>ReaderLanguage.choose(...words);
   let timer=0,restartFrom='',sending=false;
+  function openCurrent(version){
+    const url=new URL(location.href);
+    if(url.searchParams.get('build')===version){location.reload();return;}
+    url.searchParams.set('build',version);
+    location.replace(url.href);
+  }
   function nextAction(){
     if(state.phase==='error')return state.operation==='install'?'install':'check';
     return ({idle:'check',current:'check',available:'install',ready:'restart',refreshed:'reload',rollback:'check'})[state.phase];
@@ -45,9 +52,9 @@
     try{
       const result=await request();
       if(restartFrom && result.phase!=='restarting'){
-        if(result.current!==restartFrom&&!document.querySelector('.ea-node,.pm-node')){location.reload();return;}
+        if(result.current!==restartFrom&&!document.querySelector('.ea-node,.pm-node')){openCurrent(result.current);return;}
         result.phase=result.current===restartFrom?'rollback':'refreshed';restartFrom='';
-      }
+      }else if(!restartFrom && result.current!==openedVersion)result.phase='refreshed';
       state=result;
     }catch{if(!restartFrom){state={...state,phase:'error',operation:'check'};}}
     draw();schedule();
@@ -58,13 +65,16 @@
   }
   async function run(action){
     if(sending)return;
-    if(action==='reload'){location.reload();return;}
+    if(action==='reload'){openCurrent(state.current);return;}
     sending=true;draw();
     try{state=await request(action);if(action==='restart'&&state.phase==='restarting')restartFrom=state.current;}
     catch{state={...state,phase:'error',operation:action};}
     finally{sending=false;draw();schedule();}
   }
   button.onclick=()=>run(nextAction());
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden&&!sending&&!restartFrom&&['idle','current','available','refreshed'].includes(state.phase))poll();
+  });
   document.addEventListener('reader-language-change',draw);
   document.addEventListener('click',e=>{if(!panel.contains(e.target))panel.open=false});
   panel.addEventListener('keydown',e=>{if(e.key==='Escape'){panel.open=false;summary.focus()}});

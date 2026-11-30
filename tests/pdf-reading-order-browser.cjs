@@ -57,6 +57,7 @@ function paper(){
       window.PaperReadingEvidence={...api,enrich(item,paper,session){
         const result=api.enrich(item,paper,session);
         const {rows,cap}=item.model;
+        window.uploadedSession=session;
         window.indexResult={rows:rows.map(r=>[r.page,r.text]),cap,
           headings:PaperOutline.headings(rows).map(h=>h.number),
           body:paper.figures.map(f=>[f.matchKey,f.page,f.captionPage,f.authorPassages])};
@@ -77,6 +78,17 @@ function paper(){
     await page.locator('.st-explain').first().click();
     await page.waitForFunction(()=>document.querySelector('.frw-plate img')?.naturalWidth>0);
     assert.match(await page.locator('.frw-notes').first().innerText(),/Second gauge reading/i);
+    const crops=await page.evaluate(async()=>{
+      const region={x:.06,y:.18,width:.42,height:.23};
+      let selected;
+      const requests=Array.from({length:12},(_,i)=>{
+        selected=i;
+        return uploadedSession.renderRegion(83,region,{isCurrent:()=>selected===i});
+      });
+      const images=await Promise.all(requests);
+      return images.map(img=>img?{page:img.page,valid:img.blob.size>0}:null);
+    });
+    assert.deepEqual(crops,[...Array(11).fill(null),{page:83,valid:true}]);
     assert.deepEqual(errors,[]);
     console.log('83 PDF pages, 2340 consecutive observations, both column encodings, skipped numbering and a linked final figure passed.');
   }finally{await browser.close()}

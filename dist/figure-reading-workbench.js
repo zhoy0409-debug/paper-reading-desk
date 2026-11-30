@@ -1031,7 +1031,7 @@
       questions?.render(active,panel,false,null,'');
       desk?.reset();
       closeDialog(false); modalImg.removeAttribute('src');
-      img.onload = null; img.onerror = null; img.removeAttribute('src');
+      img.onload = null; img.onerror = null; img.alt = ''; img.removeAttribute('src');
       if (objectUrl) { global.URL.revokeObjectURL(objectUrl); objectUrl = ''; }
       plate.hidden = true; placeholder.hidden = false; target.hidden = true;
       expand.disabled = true; zoom = 0; setZoom(); photoCaption.textContent = '';

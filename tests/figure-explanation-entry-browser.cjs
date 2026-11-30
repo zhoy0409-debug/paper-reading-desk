@@ -122,6 +122,18 @@ async function test(browser, mobile, scan = false, unsupportedLayout = false) {
       const paper = await page.request.get(new URL('media/2007.08902.pdf', base).href);
       assert.equal(paper.status(),200);
       file = {name:'public-embedding-paper.pdf',mimeType:'application/pdf',buffer:await paper.body()};
+      await page.evaluate(()=>{
+        window.panelRenderChecks=[];
+        const evidence=PaperReadingEvidence;
+        window.PaperReadingEvidence={...evidence,enrich(item,paper,session){
+          const render=session.renderRegion.bind(session);
+          session.renderRegion=(page,box,options)=>{
+            if(options?.isCurrent)panelRenderChecks.push(options.isCurrent);
+            return render(page,box,options);
+          };
+          return evidence.enrich(item,paper,session);
+        }};
+      });
     }
     if(unsupportedLayout){
       await picker.waitFor({state:'attached'});
@@ -170,6 +182,11 @@ async function test(browser, mobile, scan = false, unsupportedLayout = false) {
       await open.click();assert.equal(await tab.getAttribute('aria-pressed'),'true');
     }
     if (output && !unsupportedLayout) await page.screenshot({path:output+'-'+(scan?'page':lang)+'.png'});
+    if(!mobile){
+      assert(await page.evaluate(()=>panelRenderChecks.some(check=>check())), 'The selected panel owns its render');
+      await page.locator('.st-dock .frw-panel-tab[data-panel=""]').click();
+      assert(await page.evaluate(()=>panelRenderChecks.every(check=>!check())), 'Leaving the panel retires its pending crops');
+    }
     assert.deepEqual(writes,[]);assert.deepEqual(errors,[]);
     const description=unsupportedLayout?'caption and source when cropping fails':scan?'page without captions':mobile?'ordinary upload and source':'public PDF upload, panel and axis';
     console.log((mobile?'Mobile':'Desktop')+' '+lang+' '+description+' passed '+page.url());

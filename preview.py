@@ -23,6 +23,21 @@ class LocalPreviewServer(ThreadingHTTPServer):
 
 
 class ReadingHandler(SimpleHTTPRequestHandler):
+    def is_reader_entry(self):
+        return self.path.partition("?")[0] in ("/", "/index.html", "/VERSION")
+
+    def send_head(self):
+        if self.is_reader_entry():
+            # A release may be extracted with the same file time as its predecessor.
+            # Always return the active entry and its current bundle name.
+            del self.headers["If-Modified-Since"]
+        return super().send_head()
+
+    def end_headers(self):
+        if self.is_reader_entry():
+            self.send_header("Cache-Control", "no-store")
+        super().end_headers()
+
     def reply(self,status,data):
         encoded=json.dumps(data,ensure_ascii=False).encode("utf-8")
         self.send_response(status)
@@ -121,7 +136,9 @@ def main():
     server.updater.started()
     server.restart_requested=False
     print(url,flush=True)
-    if not args.no_browser:webbrowser.open(url)
+    if not args.no_browser:
+        entry = url + "?build=" + portable_update.VERSION if server.updater.enabled else url
+        webbrowser.open(entry)
     with server:
         try:server.serve_forever()
         except KeyboardInterrupt:pass

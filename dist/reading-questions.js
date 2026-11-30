@@ -813,7 +813,7 @@
         box.x+box.width<1.001 && box.y+box.height<1.001;
     }
     async function paintPDFCrop(page,box,current,capture){
-      const result=await session.renderRegion(page,box,{quality:capture?'chart':'slide'});
+      const result=await session.renderRegion(page,box,{quality:capture?'chart':'slide',isCurrent:()=>current===epoch});
       if(current!==epoch || result?.mode!=='crop')return false;
       const image=await createImageBitmap(result.blob);
       try{
