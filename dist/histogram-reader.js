@@ -555,7 +555,7 @@
           let lines=await ocrLines(c,false,true);
           if(!isCurrent())return [];
           const asLabels=lines=>lines.filter(l=>l.conf>=65&&(l.category||/[\p{L}]{2}|[µμ]m|\d+\s*h\b/u.test(l.text)||/^p\s*[=<>≤≥]\s*0?\.\d+$/i.test(l.text)))
-            .map(l=>({text:l.text.trim(),...(l.category&&/^\d+$/.test(l.text)?{chart:{kind:'category',context:{axes:[],caption:''}}}:{}),x0:l.x0/c.width,x1:l.x1/c.width,y0:l.y0/c.height,y1:l.y1/c.height}));
+            .map(l=>({text:l.text.trim(),ocr:true,...(l.category&&/^\d+$/.test(l.text)?{chart:{kind:'category',context:{axes:[],caption:''}}}:{}),x0:l.x0/c.width,x1:l.x1/c.width,y0:l.y0/c.height,y1:l.y1/c.height}));
           onLabels?.(asLabels(lines));
           if(lines.filter(l=>l.conf>=65&&/\p{L}{2}/u.test(l.text)).length<3){
             const mask=document.createElement('canvas');mask.width=c.width;mask.height=c.height;
@@ -575,7 +575,11 @@
           const outlined=await readOutlinedKeys(c,isCurrent);
           if(!isCurrent())return [];
           const covers=(a,b)=>Math.min(a.x1,b.x1)>Math.max(a.x0,b.x0)&&Math.min(a.y1,b.y1)>Math.max(a.y0,b.y0);
-          const unique=labels.filter((v,i)=>!(v.rotate&&outlined.some(w=>covers(w,v)))&&!labels.slice(0,i).some(w=>v.text===w.text&&Math.abs(v.x0-w.x0)<.006&&Math.abs(v.y0-w.y0)<.006));
+          // Both OCR passes can read one printed label at the same origin,
+          // one stopping at a punctuation mark. Keep a single clickable region.
+          const partial=v=>v.ocr&&/[,;:]$/.test(v.text)&&labels.some(w=>w.ocr&&w.text.startsWith(v.text+' ')&&
+            Math.abs(v.x0-w.x0)<.004&&Math.abs(v.y0-w.y0)<.004&&Math.abs(v.y1-w.y1)<.004&&w.x1>=v.x1);
+          const unique=labels.filter((v,i)=>!partial(v)&&!(v.rotate&&outlined.some(w=>covers(w,v)))&&!labels.slice(0,i).some(w=>v.text===w.text&&Math.abs(v.x0-w.x0)<.006&&Math.abs(v.y0-w.y0)<.006));
           unique.push(...outlined);
           labelCache.set(key,unique);if(labelCache.size>64)labelCache.delete(labelCache.keys().next().value);
           return unique;

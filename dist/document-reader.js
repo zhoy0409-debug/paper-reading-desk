@@ -4,9 +4,10 @@
   const MB = 1024 * 1024;
   let library;
   function limit(value, fallback, max) { return Math.max(1, Math.min(max, Number(value) || fallback)); }
-  function context(options) {
+  function context(options, fullPdf) {
     const list = [], warnings = [];
-    const maxRecords = limit(options.maxRecords, 1500, 4500), maxChars = limit(options.maxChars, 180000, 520000);
+    const maxRecords = fullPdf ? Infinity : limit(options.maxRecords,1500,4500);
+    const maxChars = fullPdf ? Infinity : limit(options.maxChars,180000,520000);
     let size = 0, clipped = false;
     return { records:list, warnings, get full() { return clipped || size >= maxChars || list.length >= maxRecords; },
       add(location, text, metadata) {
@@ -84,35 +85,34 @@
     const source=await openPdf(file);
     try {
       const pdf = await source.task.promise;
+      const pageLimit=options.fullPdf?pdf.numPages:Math.min(pdf.numPages,80);
+      const batchRecords=limit(options.maxRecords,1500,4500),batchChars=limit(options.maxChars,180000,520000);
       let pagesRead = 0,lastReport=0;
+      let recordsInBatch=0,charsInBatch=0;
       const empty = [], failed = [];
-      for (let n=1; n <= Math.min(pdf.numPages,80) && !ctx.full; n++) {
+      for (let n=1; n<=pageLimit && !ctx.full; n++) {
         pagesRead = n;
         let page;
         try {
           page = await pdf.getPage(n);
           const data = await source.text(page);
           const items=await window.PaperFigureExtractor?.printedTextItems?.(page,data,source.pdfjs).catch(()=>data.items)??data.items;
-          let line = '', prev, prevWidth=0, idx=0;
-          function emit() { if (line.trim()) ctx.add('第 '+n+' 页 · 文字段 '+(++idx),line,{page:n}); line=''; }
-          for (const x of items) {
-            if (typeof x.str !== 'string') continue;
-            if (ctx.full) break;
-            const xform=x.transform||[];
-            if (prev && line && xform.length===6 && prev.length===6 &&
-                Math.abs(xform[5]-prev[5]) > Math.max(2, Math.abs(xform[3])*.35)) emit();
-            if (x.str) line += (line && !/\s$/.test(line) && !/^\s/.test(x.str) &&
-              prev && xform[4]-(prev[4]+prevWidth)>Math.max(.7,Math.abs(xform[3])*.09) ? ' ' : '') + x.str;
-            prev=xform;prevWidth=x.width||0;
-            if(x.hasEOL) emit();
+          let idx=0;
+          for(const line of PdfReadingOrder.lines(items,page.getViewport({scale:1}))){
+            if(ctx.full)break;
+            ctx.add('第 '+n+' 页 · 文字段 '+(++idx),line,{page:n});
+            recordsInBatch++;charsInBatch+=line.length;
+            if(options.fullPdf&&(recordsInBatch>=batchRecords||charsInBatch>=batchChars)){
+              await new Promise(resolve=>setTimeout(resolve,0));
+              recordsInBatch=0;charsInBatch=0;
+            }
           }
-          if (line) emit();
           if (!idx) empty.push(n);
         } catch (_) { failed.push(n); }
         finally { if(page) page.cleanup(); }
         const now=performance.now();
-        if(options.onProgress&&(n===1||now-lastReport>=160)){
-          options.onProgress(n,Math.min(pdf.numPages,80));lastReport=now;
+        if(options.onProgress&&(n===1||n===pageLimit||now-lastReport>=160)){
+          options.onProgress(n,pageLimit);lastReport=now;
         }
       }
       if (empty.length) ctx.warnings.push('未提取到文字的页：'+empty.join('、')+'。扫描、图片中的文字和图形本身暂不识别。');
@@ -212,7 +212,8 @@
     }
     const maxSize=ext==='pdf'?64:35;
     if(file.size>maxSize*MB)throw Error('此格式的本地读取上限为 '+maxSize+' MiB，可选相关章节的副本。');
-    const ctx=context(options);
+    const fullPdf=ext==='pdf'&&options.fullPdf===true;
+    const ctx=context(options,fullPdf);
     let facts;
     if(ext==='pdf') facts=await readPdf(file,ctx,options);
     else if(ext==='docx') facts=await readWord(file,ctx);
@@ -226,7 +227,7 @@
       facts=['TXT 文本'];
     } else throw Error('当前可读取 PDF、DOCX 或 TXT 的文字。');
     if(!ctx.records.length) ctx.warnings.push('没有可定位的正文文字。不会根据文件名生成解读。');
-    return {facts,warnings:ctx.warnings,records:ctx.records,...(ctx.pdfSource?{pdfSource:ctx.pdfSource}:{})};
+    return {facts,warnings:ctx.warnings,records:ctx.records,fullPdf,...(ctx.pdfSource?{pdfSource:ctx.pdfSource}:{})};
   }
   window.PaperStoryDocuments={read,pageText,openPdf,preparePdf};
 })();

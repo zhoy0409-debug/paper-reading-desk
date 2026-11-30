@@ -1,5 +1,23 @@
 {
   "schema": 1,
+  "bodyReferencePages": {
+    "aps-beam": {"1": 6},
+    "PMC11707450": {"13": 20},
+    "PMC11723642": {"10": 15},
+    "PMC8747549": {"6": 9},
+    "joss-seaborn": {"1": null}
+  },
+  "clickChecks": {
+    "10.1038/s41467-026-74037-5": [
+      {"figure":"1","panel":"A","label":"^Panel A$","mentions":["single-cell","endothelial cells"]},
+      {"figure":"2","panel":"B","label":"^Ctrl\\b","mentions":["Micro-PVM","proportion"]},
+      {"figure":"3","panel":"C","label":"^A[βB]","mentions":["hippocampal","1–40","1–42"]},
+      {"figure":"4","panel":"B","label":"^Up[- ]?regulated DEGs","mentions":["upregulated genes","Wnt signaling"]},
+      {"figure":"5","panel":"B","label":"^motif1\\b","mentions":["STAT3","MME promoter","WT"]},
+      {"figure":"6","panel":"C","label":"^anti-STAT3","mentions":["Co-IP","anti-STAT3 (C)"]},
+      {"figure":"7","panel":"B","label":"^Vec\\b","mentions":["total distance (B)","center time (C)"]}
+    ]
+  },
   "papers": [
     {
       "id": "PMC11739939",

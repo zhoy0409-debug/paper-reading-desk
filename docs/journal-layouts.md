@@ -1,5 +1,15 @@
 # Cross-journal PDF validation
 
+## Upload results for 0.4.23
+
+The 48 PDFs from 38 journals contain 720 pages. With the same files uploaded through the browser, 0.4.22 stopped early on nine PDFs and indexed text on 665 pages. Version 0.4.23 reached all 720 pages. A separate 83-page layout test checked 2,340 consecutive records, two encodings of a two-column page, a sidebar headed References and a jump from section 2 to section 4. [Per-PDF comparison](journal-layouts-0.4.23.csv) · [File fingerprints and publisher sources](../tests/fixtures/journal-layouts.json)
+
+Opening all 258 main figures from the sidebar revealed matching printed title openings and visible explanations. All 251 independently located images passed the page and crop checks, and all 245 independently located captions opened on the expected page. Across 257 figures, 500 extracted body passages cited the selected number and could be located and highlighted on their printed pages. The seaborn software paper has a caption for Figure 1 and no numbered reference to it in the body.
+
+Both editions of PMID 42248891 contain seven main figures and 99 panels each. All 198 panel selections displayed a quotation from the respective figure caption. We also clicked one prespecified element per main figure in each edition and checked all 14 explanations. All 28 source links from the captions and body passages opened a matching highlighted line. In panel 3C of the early edition, the lettering cannot reliably distinguish two readings. The reader flags that label and shows the printed panel caption. [Artwork and caption pages in both editions](#pmid-42248891)
+
+## Upload results for 0.4.15
+
 The corpus contains 46 public PDFs from 38 journals. It includes 35 papers in the initial set, nine additional papers from other issues or journals, and two controls with no numbered figures. It covers English, Portuguese, French and Chinese publications, including research articles, reviews, case reports, software papers, data articles and model descriptions. Both reader versions opened the same files through the web upload control. The audit selected each indexed main figure and opened **Read explanation**. [Per-paper results](journal-layouts-0.4.15.csv) · [Corpus and publisher sources](../tests/fixtures/journal-layouts.json)
 
 | Check | 0.4.14 | 0.4.15 |

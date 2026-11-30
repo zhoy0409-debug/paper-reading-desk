@@ -67,6 +67,18 @@ const spliceRows=['Figure 4 summarizes the FIGURE 4 Common materials in optical 
  'The quartz sensor gave a reproducible reading in Figure 4.'].map(text=>({text,page:2,mentions:['F:4']}));
 PaperReadingEvidence.enrich({model:{rows:spliceRows}},{figures:[splice]},{});
 assert.deepEqual(splice.authorPassages.map(p=>p.text),[spliceRows[1].text]);
+const splitFigure={page:4,matchKey:'F:8',caption:'Figure 8. Printed readings from both sensors.',panels:[]};
+const splitRows=[
+  {page:2,text:'Both instruments recorded a stable reading, as illustrated in'},
+  {page:2,text:'(page number not for citation purposes)'},
+  {page:3,text:'Figure 8. The second measurement started after a delay.',fig:'F:8'},
+  {page:4,text:splitFigure.caption,fig:'F:8'}
+];
+PaperReadingEvidence.enrich({model:{rows:splitRows}},{figures:[splitFigure]},{});
+assert.deepEqual(splitFigure.authorPassages[0].parts.map(p=>[p.page,p.text]),[[2,splitRows[0].text],[3,'Figure 8.']]);
+assert.equal(splitFigure.authorPassages[0].parts[1].locateText,splitRows[2].text);
+const sourceRows=['基于上述观测，记录了两种仪器的完整输出，如图 1 所示. 图 2 的仪器输出如下.'].map(text=>({page:2,text}));
+assert.equal(PaperPanelReading.sourceSentences(sourceRows,0)[0],'基于上述观测,记录了两种仪器的完整输出,如图 1 所示.');
 const [a,b,c] = read('Figure 2. (a) Accuracy increased from 82% to 90%. (b) Paired measurements are reported as mean ± SD, n = 12 patients. (c) Heatmap of RNA expression.',
   ['Figure 2b shows paired samples from the participating patients.']);
 const bare=read('Fig. 2 | Measurements. a Response distributions in the presence of noise. b Accuracy increased from 70% to 82%. c Heatmap of scores.',

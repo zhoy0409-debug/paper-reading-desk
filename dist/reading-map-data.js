@@ -5,13 +5,11 @@
   'use strict';
   const questions=typeof module==='object'&&module.exports?require('./reading-question.js'):globalThis.ReadingQuestion;
   const clean=s=>String(s??'').replace(/\s+/g,' ').replace(/(\p{Ll})-\s+(?=\p{Ll})/gu,'$1').trim();
-  const STOP=/^(?:references|bibliography|acknowledg(?:e)?ments?|参考文献|致谢)$/i;
   const BREAK=/(?<!\b(?:et al|Fig|Figs|Eq|Sec|e\.g|i\.e|cf|vs|Dr|No|approx|\p{Lu}))[.!?](?=\s+(?:[\p{Lu}(]|\d+(?:\.\d+)?\s*%))|[。！？]/u;
-  function bodyOf(rows){const end=rows.findIndex(r=>STOP.test(clean(r.text)));return end<0?rows:rows.slice(0,end)}
   const publicationLine=/^(?:©|copyright\b|open access$|(?:edited|reviewed) by\b|\*?correspondence\b|(?:received|revised|accepted|published)\s*(?:[:：]|\d)|citation(?:$| for the original)|(?:downloaded from|doi)\s*[:：]|https?:\/\/|(?:department|division|faculty) of\b)|^\S+@\S+$|\bfrontiersin\.org\s*\d*$/i;
   const rights=/\bcopyright\b|creative commons|\ball rights reserved\b|\b(?:distributed|licensed) under (?:the terms|an? .*licen[cs]e)|\b(?:use|distribution|reproduction)\b.{0,65}\b(?:is |are )?(?:permitted|prohibited)\b|\bcomply with these terms\b|\bwhen citing this work\b|知识共享许可|版权所有|未经许可.{0,18}(?:转载|复制)/i;
   function articleRows(rows){
-    const body=bodyOf(rows);
+    const body=PaperOutline.matter(rows).body;
     const covers=new Set(body.filter(r=>r.page<=2&&/^[([]?(?:the )?(?:article|paper) (?:starts|begins) on (?:the )?(?:next|following) page[.\])]?$/i.test(clean(r.text))).map(r=>r.page));
     return body.filter(r=>!covers.has(r.page));
   }

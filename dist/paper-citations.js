@@ -5,16 +5,12 @@
   const clean=s=>String(s??'').replace(/\s+/g,' ').trim();
   const fold=s=>clean(s).normalize('NFKD').replace(/[̀-ͯ¨´`]/g,'').toLowerCase();
   const YEAR=/\b((?:19|20)\d{2})([a-z])?\b/g;
-  const END=/^(?:appendix\b|supplementary (?:information|materials?)|supporting information|附录)/i;
-  const START=/^(?:references|bibliography|literature cited|references and notes|参考文献)$/i;
+  const outline=typeof module==='object'&&module.exports?require('./paper-outline.js'):globalThis.PaperOutline;
   const years=s=>[...s.matchAll(YEAR)].map(m=>m[1]+(m[2]||''));
   const NUMBERED=/^(?:\[(\d{1,3})\]|(\d{1,3})\.)\s+(.+)/;
 
-  function list(rows){
-    const at=rows.findIndex(r=>START.test(clean(r.text)));
-    if(at<0)return [];
-    const after=rows.slice(at+1),end=after.findIndex(r=>END.test(clean(r.text)));
-    const back=(end<0?after:after.slice(0,end)).filter(r=>clean(r.text)&&!/^\d{1,4}$/.test(clean(r.text)));
+  function list(rows,scope=outline.matter(rows)){
+    const back=scope.references.filter(r=>clean(r.text)&&!/^\d{1,4}$/.test(clean(r.text)));
     const entries=[];let now=null;
     const numbered=back.filter(r=>NUMBERED.test(clean(r.text))).length>=3;
     for(const r of back){
@@ -90,10 +86,8 @@
     return best.length===1?[best[0].e]:[];
   }
 
-  function build(rows){
-    const entries=list(rows||[]);
-    const at=(rows||[]).findIndex(r=>START.test(clean(r.text)));
-    const body=at<0?rows||[]:rows.slice(0,at);
+  function build(rows=[]){
+    const scope=outline.matter(rows),entries=list(rows,scope),body=scope.body;
     function find(text){
       const out=[];
       for(const m of mentions(text))for(const entry of resolve(entries,m))out.push({...m,entry});
@@ -111,11 +105,11 @@
       body.forEach((row,i)=>{
         if(row.fig||!row.mentions?.includes(key)||used.has(i))return;
         let a=i,b=i;
-        const same=(x,y)=>rows[x]&&rows[y]&&rows[x].page===rows[y].page&&!rows[x].fig&&!rows[x].heading;
-        while(a>0&&i-a<9&&same(a-1,i)&&!/[.!?]$/.test(rows[a-1].text))a--;
-        while(b+1<body.length&&b-i<9&&same(b+1,i)&&!/[.!?]$/.test(rows[b].text))b++;
+        const same=(x,y)=>body[x]&&body[y]&&body[x].page===body[y].page&&!body[x].fig&&!body[x].heading;
+        while(a>0&&i-a<9&&same(a-1,i)&&!/[.!?]$/.test(body[a-1].text))a--;
+        while(b+1<body.length&&b-i<9&&same(b+1,i)&&!/[.!?]$/.test(body[b].text))b++;
         for(let n=a;n<=b;n++)used.add(n);
-        out.push({text:clean(rows.slice(a,b+1).map(r=>r.text).join(' ').replace(/(\p{Ll})-\s+(?=\p{Ll})/gu,'$1')),page:row.page});
+        out.push({text:clean(body.slice(a,b+1).map(r=>r.text).join(' ').replace(/(\p{Ll})-\s+(?=\p{Ll})/gu,'$1')),page:row.page});
       });
       return out.slice(0,10);
     }

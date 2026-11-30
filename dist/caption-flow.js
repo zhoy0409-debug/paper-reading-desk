@@ -13,7 +13,7 @@
   }
   function* captionSentences(text){
     let start=0;
-    for(const end of text.matchAll(/(?:[.!?。！？](?=\s|$)|$)/gu)){
+    for(const end of text.matchAll(/(?:[.!?](?=\s|$)|[。！？]|$)/gu)){
       if(end[0]==='.'){
         const before=text.slice(start,end.index);
         if(/(?:\b[Ff]igs?|\bet al|\bvs|\be\.g|\bi\.e)$/.test(before)||
@@ -126,6 +126,6 @@
     }
     return parts.map(l=>l.text).join(' ');
   }
-  const api={headings,panelSections,nextPage};
+  const api={headings,panelSections,nextPage,captionSentences,referencedLetters};
   if(typeof module==='object'&&module.exports)module.exports=api;else globalThis.CaptionFlow=api;
 })();

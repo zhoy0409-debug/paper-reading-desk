@@ -3,7 +3,17 @@
 
   const clean = text => String(text || '').replace(/\s+/g, ' ').trim();
   const folded = text => clean(text).normalize('NFKC').toLowerCase();
-  const contains = (sentence, label) => (' '+folded(sentence).replace(/[^\p{L}\p{N}]+/gu,' ')+' ').includes(' '+folded(label).replace(/[^\p{L}\p{N}]+/gu,' ').trim()+' ');
+  const searchable = text => ' '+folded(text).replace(/(\d)×(?=[\da-z])/g,'$1x')
+    .replace(/\b(up|down)[-‐‑ ]regulated\b/g,'$1regulated').replace(/[^\p{L}\p{N}]+/gu,' ').trim()+' ';
+  const contains = (sentence, label) => searchable(sentence).includes(searchable(label));
+  const sentences = text => Array.from(CaptionFlow.captionSentences(clean(text)),r=>r.sentence);
+
+  function printedLabel(word, caption) {
+    if (!word.ocr) return word;
+    const match=/^[®@●○•]\s+([\p{L}\d].+)$/u.exec(word.text);
+    return match && contains(caption,match[1]) ? {...word,text:match[1]} : word;
+  }
+  const incompleteOcr = word => word.ocr && /[?]|[,;:][\s]*$/.test(word.text);
 
   // Some PDFs draw a math glyph as outlines between two text runs. Only
   // restore the symbol if the caption names it and the closing bracket aligns.
@@ -40,7 +50,8 @@
     const escaped = name.replace(/[.*+?^$(){}|[\]\\]/g,'\\$&');
     const definition = new RegExp('(?:^|[^\\p{L}\\p{N}])'+escaped+'(?:\\s*[,（(][^()（）]{1,44}[）)]\\s*)?\\s+(?:is\\b|are\\b|denotes?\\b|represents?\\b|corresponds? to\\b|measures?\\b|was defined as\\b|indicates?\\b)|'+escaped+'(?:表示|代表|衡量|指的是)','iu');
     for (const s of sources) {
-      const line = clean(s.text).split(/(?<=[.!?])\s+(?=[A-Z(])|(?<=。)/u).find(v=>v.length>=20 && v.length<=430 && definition.test(v));
+      if(s.sharedOnly)continue;
+      const line = sentences(s.text).find(v=>v.length>=20 && v.length<=430 && definition.test(v));
       if (line) {
         const entry=[name,name,line,line,s.page];
         entry.localize=!/[\u3400-\u9fff]/u.test(line);
@@ -77,10 +88,26 @@
     // null denotes a point between panels. Only shared evidence applies there.
     return panel!==null||!PaperLiterature.figureMentions(text).some(k=>k.startsWith(figure)&&/^[A-Z]$/.test(k.slice(figure.length)));
   }
+  function captionForPanel(source, panel, ids){
+    // Inline references such as "distance (B) or time (C)" may share a
+    // caption with an entirely different outcome in the next sentence.
+    if(!panel||!source.kind.includes('图注'))return source;
+    const rows=sentences(source.text).map(text=>({text,letters:CaptionFlow.referencedLetters(text).filter(id=>ids.has(id))}));
+    if(new Set(rows.flatMap(r=>r.letters)).size<2)return source;
+    const first=rows.findIndex(r=>r.letters.includes(panel));
+    if(first<0)return {...source,sharedOnly:true};
+    let end=first+1;
+    while(end<rows.length&&rows[end].letters.includes(panel))end++;
+    const start=rows.slice(0,first).some(r=>r.letters.length)?first:0;
+    return {...source,text:rows.slice(start,end).map(r=>r.text).join(' ')};
+  }
   function panelSources(f,p){
-    const own=(p?.reading?.sources||[]).filter(s=>/正文|图注/.test(s.kind)&&!s.kind.startsWith('整图'));
     const panel=p?.id??(f.panels?.length>1?null:undefined);
-    const body=(f.authorPassages||[]).filter(s=>sourceInScope(s.text,f.matchKey,panel));
+    const ids=new Set((f.panels||[]).map(v=>v.id));
+    const own=(p?.reading?.sources||[]).filter(s=>/正文|图注/.test(s.kind)&&!s.kind.startsWith('整图'))
+      .map(s=>captionForPanel(s,panel,ids)).filter(Boolean);
+    const body=(f.authorPassages||[]).filter(s=>sourceInScope(s.text,f.matchKey,panel)&&
+      (!panel||!f.matchKey||PaperLiterature.figureMentions(s.text).includes(f.matchKey+panel.toUpperCase())));
     const caption=f.caption||'';
     const start=globalThis.CaptionFlow?.headings(caption)?.[0]?.at;
     const shared=start!=null?caption.slice(0,start):own.some(s=>/图注/.test(s.kind))?'':f.panels?.length>1?'':caption;
@@ -142,6 +169,7 @@
     return entry;
   }
   function explain(w, ctx) {
+    if(incompleteOcr(w))return null;
     const t=clean(w.text), {caption,reading={},page,captionPage=page,words=[],row,series,axis}=ctx;
     const sources=reading.sources||[], local=sources.find(s=>s.kind==='小图图注');
     const method=reference(local?.text), isRho=/^exaggeration factor\b/i.test(t);
@@ -237,9 +265,12 @@
   }
   function passage(term,sources){
     for(const source of sources){
-      const quote=clean(source.text).split(/(?<=[.!?])\s+(?=[A-Z(])|(?<=。)/u)
-        .find(line=>line.length>=24&&line.length<=450&&contains(line,term));
-      if(!quote)continue;
+      if(source.sharedOnly)continue;
+      const lines=sentences(source.text);
+      const at=lines.findIndex(line=>line.length>=24&&line.length<=450&&contains(line,term));
+      if(at<0)continue;
+      const report=at>0&&/^n\s*=/i.test(lines[at])&&lines[at-1].length+lines[at].length<520;
+      const quote=report?lines[at-1]+' '+lines[at]:lines[at];
       const entry=[term+' · 原文说明',term+' · In the paper',quote,quote,source.page];
       entry.quote=quote;entry.localize=true;return entry;
     }
@@ -247,13 +278,12 @@
   // Search the paper on demand when a label was not defined in its own figure.
   function paperPassages(sections){
     const sources=[],cache=new Map();
-    const searchable=text=>' '+folded(text).replace(/[^\p{L}\p{N}]+/gu,' ').trim()+' ';
     for(const section of sections||[]){
       if(section.key==='references')continue;
       let page,lines=[],caption=false,headingTail=false;
       function flush(){
         const text=clean(lines.join(' '));lines=[];
-        for(const sentence of text.split(/(?<=[.!?])\s+(?=[A-Z(])|(?<=。)/u)){
+        for(const sentence of sentences(text)){
           if(sentence.length>=20&&sentence.length<=450)sources.push({page,text:sentence,index:searchable(sentence)});
         }
       }
@@ -278,29 +308,28 @@
         const relevant=sources.filter(s=>s.index.includes(needle)&&sourceInScope(s.text,figure,panel)&&
           !(figure&&/^[（(][a-z](?:\s*[-–—,]\s*[a-z])?[)）]\s/i.test(s.text)))
           .sort((a,b)=>Math.abs(a.page-page)-Math.abs(b.page-page));
-        if(panel===null){
-          // In a gutter or outside a corrected crop, a general definition is
-          // useful only if the paper gives a single meaning for this label.
-          const definitions=new Map();
-          for(const s of relevant){
-            const entry=evidence(term,[s]);
-            if(entry&&!definitions.has(folded(entry.quote)))definitions.set(folded(entry.quote),entry);
-            if(definitions.size>1)break;
-          }
-          cache.set(key,definitions.size===1?definitions.values().next().value:null);
-        }else{
-          const sentences=relevant.filter(s=>/[.!?。！？][”"')]?$/.test(s.text));
-          cache.set(key,evidence(term,relevant)||passage(term,sentences)||null);
+        const cited=relevant.filter(s=>!figure||PaperLiterature.figureMentions(s.text)
+          .includes(panel?figure+panel.toUpperCase():figure));
+        const definitions=new Map();
+        for(const s of relevant){
+          const entry=evidence(term,[s]);
+          if(entry)definitions.set(folded(entry.quote),entry);
+          if(definitions.size>1)break;
         }
+        const definition=definitions.size===1?definitions.values().next().value:null;
+        const exact=panel===null?null:evidence(term,cited)||passage(term,cited.filter(s=>/[.!?。！？][”"')]?$/.test(s.text)));
+        cache.set(key,exact||definition||null);
       }
       return cache.get(key);
     };
   }
-  function unresolved(term,page,sources=[],betweenPanels=false){
-    const panel=sources.find(s=>s.kind==='小图图注'&&s.text&&s.page);
+  function unresolved(word,page,sources=[],betweenPanels=false){
+    const term=typeof word==='string'?word:word.text;
+    const panel=sources.find(s=>/^(?:小图图注|组内共用图注)/.test(s.kind)&&s.text&&s.page);
     if(panel){
       const entry=[term,term,panel.text,panel.text,panel.page];
-      entry.quote=panel.text;entry.contextOnly=true;entry.localize=true;entry.lookup=true;
+      entry.quote=panel.text;entry.contextOnly=true;entry.localize=true;
+      entry.sharedOnly=panel.sharedOnly;entry.uncertainLabel=incompleteOcr(word);
       return entry;
     }
     const entry=betweenPanels
@@ -309,9 +338,19 @@
       :[term,term,'已读出标注「'+term+'」，其在本图中的含义待核对。','The label reads “'+term+'”. Its meaning in this figure is unconfirmed.',page];
     entry.lookup=true;return entry;
   }
-  function labelPassage(label,sources,lookup,page){
-    const direct=passage(label,sources)||lookup?.(label,page);
-    if(direct)return direct;
+  function labelPassage(word,sources,lookup,page){
+    if(incompleteOcr(word))return null;
+    const label=typeof word==='string'?word:word.text;
+    const local=passage(label,sources);
+    if(local)return local;
+    const words=searchable(label).trim().split(' ');
+    if(words.length>1){
+      const caption=sources.find(s=>!s.sharedOnly&&/小图图注|组内共用图注/.test(s.kind)&&s.text.length<=700&&
+        words.every(t=>contains(s.text,t)));
+      if(caption)return unresolved(word,page,[caption]);
+    }
+    const cited=lookup?.(label,page);
+    if(cited)return cited;
     // A diagram can wrap "SDF-1 expression" or a kinase's action across lines.
     // Only use a shorter match if there is one unambiguous named term in the label.
     const tokens=[...new Set((label.match(/[A-Za-zΑ-Ωα-ω][A-Za-zΑ-Ωα-ω\d]*(?:[-‐‑][A-Za-zΑ-Ωα-ω\d]+)*/gu)||[])
@@ -322,5 +361,5 @@
     const entry=[label+' · '+term,label+' · '+term,matched[2],matched[3],matched[4]];
     entry.localize=matched.localize;entry.quote=matched.quote;return entry;
   }
-  window.FigureElements={labels,reference,distanceGuide,explain,panelSources,passage,paperPassages,unresolved,labelPassage};
+  window.FigureElements={labels,printedLabel,reference,distanceGuide,explain,panelSources,passage,paperPassages,unresolved,labelPassage};
 })();

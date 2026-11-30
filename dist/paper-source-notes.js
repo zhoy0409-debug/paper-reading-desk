@@ -78,9 +78,9 @@
     if (!f) return [];
     const captionPage = f.raw?.captionPage || f.page;
     const rows = [];
-    function add(zh,en,text,page) {
+    function add(zh,en,text,page,locateText) {
       if (!Number.isInteger(page) || page < 1 || !clean(text)) return;
-      if (!rows.some(r => r.page === page && clean(r.text) === clean(text))) rows.push({zh,en,text,page});
+      if (!rows.some(r => r.page === page && clean(r.text) === clean(text))) rows.push({zh,en,text,page,locateText});
     }
     const panelSources = panel?.raw?.reading?.sources || [];
     if (panel) {
@@ -100,8 +100,10 @@
       if (s.kind.startsWith('组内共用正文')) add(s.kind,s.en,s.text,s.page);
       else if (s.kind === '提及本小图的正文') add('相关正文','Related text',s.text,s.page);
     }
-    for (const s of f.raw?.authorPassages || []) if(!panel||!f.raw.matchKey||PaperLiterature.inFigureScope(s.text,f.raw.matchKey,panel.raw.id))
-      add(s.shared?'共同引用多张图的正文':'提及整图的正文',s.shared?'Text citing several figures':'Text referring to the figure',s.text,s.page);
+    for (const s of f.raw?.authorPassages || []) if(!panel||!f.raw.matchKey||PaperLiterature.inFigureScope(s.text,f.raw.matchKey,panel.raw.id)){
+      if(s.parts)for(const [i,part] of s.parts.entries())add(i?'接上页的图号':'跨页正文',i?'Figure citation continued':'Passage across pages',part.text,part.page,part.locateText);
+      else add(s.shared?'共同引用多张图的正文':'提及整图的正文',s.shared?'Text citing several figures':'Text referring to the figure',s.text,s.page);
+    }
     return rows;
   }
 
@@ -125,7 +127,7 @@
       };
       const prev = button('上一段','Previous passage',()=>show(i-1));
       const next = button('下一段','Next passage',()=>show(i+1));
-      const locate = button('在 PDF 中定位','Locate in PDF',()=>openSource(items[i].page,items[i].text,null,locate));
+      const locate = button('在 PDF 中定位','Locate in PDF',()=>openSource(items[i].page,items[i].locateText||items[i].text,null,locate));
       meta.append(label); footer.append(locate);
       if (items.length > 1) footer.append(prev,next);
       body.append(meta,quote,footer); root.append(body);

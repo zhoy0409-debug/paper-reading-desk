@@ -8,7 +8,7 @@ Select text and choose **Baidu Translate** to translate the selection in a new t
 
 For full-page plates with a legend on a different page, the reader shows both page numbers. References such as “Figure 3A” and “Figures 3A and 3B” link the figure to the passages that discuss it.
 
-The upload audit follows 244 main figures across 46 PDFs from 38 journals. It checks each title and the source shown in the explanation, compares 237 crops with independent image positions, and locates each linked body quotation on its cited PDF page. [See the results by paper](https://github.com/zhoy0409-debug/paper-reading-desk/blob/main/docs/journal-layouts.md)
+The upload audit covers 720 pages in 48 PDFs from 38 journals, including two editions of the same article. It checks all 258 main figures, their titles and explanations, compares 251 crops with independent positions, and follows body quotations back to their printed pages. [See the results by paper](https://github.com/zhoy0409-debug/paper-reading-desk/blob/main/docs/journal-layouts.md)
 
 **To read an explanation**, open a PDF, choose a figure thumbnail and select **Read explanation** beside the figure. The reading draws on the caption and passages that refer to the figure. On a phone, **Back to figure** returns to the same figure or panel. Open **Figure labels** to choose an identified axis or legend, or tap it on the image. These features run in the browser. For an image-only scan without a readable caption, the reader offers page viewing and manual cropping. [Try a labelled figure](https://zhoy0409-debug.github.io/paper-reading-desk/read/?lang=en&sample=figure-8a)
 
