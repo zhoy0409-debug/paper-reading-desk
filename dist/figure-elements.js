@@ -71,12 +71,20 @@
     return null;
   }
 
+  function sourceInScope(text,figure,panel){
+    if(!figure)return true;
+    if(!PaperLiterature.inFigureScope(text,figure,panel))return false;
+    // null denotes a point between panels. Only shared evidence applies there.
+    return panel!==null||!PaperLiterature.figureMentions(text).some(k=>k.startsWith(figure)&&/^[A-Z]$/.test(k.slice(figure.length)));
+  }
   function panelSources(f,p){
-    const own=(p.reading?.sources||[]).filter(s=>/正文|图注/.test(s.kind)&&!s.kind.startsWith('整图'));
-    const body=(f.authorPassages||[]).filter(s=>!f.matchKey||PaperLiterature.inFigureScope(s.text,f.matchKey,p.id));
-    const start=globalThis.CaptionFlow?.headings(f.caption)?.[0]?.at;
-    const shared=start!=null?f.caption.slice(0,start):own.some(s=>/图注/.test(s.kind))?'':f.panels?.length>1?'':f.caption;
-    return [...own,...body,...(shared?[{text:shared,page:f.captionPage||f.page}]:[])];
+    const own=(p?.reading?.sources||[]).filter(s=>/正文|图注/.test(s.kind)&&!s.kind.startsWith('整图'));
+    const panel=p?.id??(f.panels?.length>1?null:undefined);
+    const body=(f.authorPassages||[]).filter(s=>sourceInScope(s.text,f.matchKey,panel));
+    const caption=f.caption||'';
+    const start=globalThis.CaptionFlow?.headings(caption)?.[0]?.at;
+    const shared=start!=null?caption.slice(0,start):own.some(s=>/图注/.test(s.kind))?'':f.panels?.length>1?'':caption;
+    return [...own,...body,...(shared?[{kind:'整图共用图注',text:shared,page:f.captionPage||f.page}]:[])];
   }
   // Single-letter protein notation gives an identity and a position. The
   // comparison comes separately from the printed headings and the panel caption.
@@ -264,23 +272,41 @@
       flush();
     }
     return (term,page,figure,panel)=>{
-      const key=[page,figure,panel,folded(term)].join('|');
+      const key=JSON.stringify([page,figure,panel===null?'(shared)':panel,folded(term)]);
       if(!cache.has(key)){
         const needle=searchable(term);
-        const relevant=sources.filter(s=>s.index.includes(needle)&&(!figure||PaperLiterature.inFigureScope(s.text,figure,panel))).sort((a,b)=>Math.abs(a.page-page)-Math.abs(b.page-page));
-        cache.set(key,evidence(term,relevant)||passage(term,relevant)||null);
+        const relevant=sources.filter(s=>s.index.includes(needle)&&sourceInScope(s.text,figure,panel)&&
+          !(figure&&/^[（(][a-z](?:\s*[-–—,]\s*[a-z])?[)）]\s/i.test(s.text)))
+          .sort((a,b)=>Math.abs(a.page-page)-Math.abs(b.page-page));
+        if(panel===null){
+          // In a gutter or outside a corrected crop, a general definition is
+          // useful only if the paper gives a single meaning for this label.
+          const definitions=new Map();
+          for(const s of relevant){
+            const entry=evidence(term,[s]);
+            if(entry&&!definitions.has(folded(entry.quote)))definitions.set(folded(entry.quote),entry);
+            if(definitions.size>1)break;
+          }
+          cache.set(key,definitions.size===1?definitions.values().next().value:null);
+        }else{
+          const sentences=relevant.filter(s=>/[.!?。！？][”"')]?$/.test(s.text));
+          cache.set(key,evidence(term,relevant)||passage(term,sentences)||null);
+        }
       }
       return cache.get(key);
     };
   }
-  function unresolved(term,page,sources=[]){
+  function unresolved(term,page,sources=[],betweenPanels=false){
     const panel=sources.find(s=>s.kind==='小图图注'&&s.text&&s.page);
     if(panel){
       const entry=[term,term,panel.text,panel.text,panel.page];
       entry.quote=panel.text;entry.contextOnly=true;entry.localize=true;entry.lookup=true;
       return entry;
     }
-    const entry=[term,term,'已读出标注「'+term+'」，其在本图中的含义待核对。','The label reads “'+term+'”. Its meaning in this figure is unconfirmed.',page];
+    const entry=betweenPanels
+      ?[term,term,'按当前边界，无法判断「'+term+'」属于哪张小图。点选对应小图，再用「调整裁切」核对范围。',
+        'The current boundaries do not place “'+term+'” in a single panel. Select its panel and use Adjust crop to check the bounds.',page]
+      :[term,term,'已读出标注「'+term+'」，其在本图中的含义待核对。','The label reads “'+term+'”. Its meaning in this figure is unconfirmed.',page];
     entry.lookup=true;return entry;
   }
   function labelPassage(label,sources,lookup,page){

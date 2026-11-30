@@ -23,7 +23,9 @@ When artwork and captions are on different pages, selecting a figure opens the a
 
 **Reading in Chinese?** The upload screen suggests a subject glossary. You can choose another field or add your own terms. The glossaries distinguish a drug’s delivery vehicle from a vehicle in a traffic study. If one map entry fails to translate, use its retry button to continue where you were.
 
-To translate a passage, select the English text and choose **Translate to Chinese**. Expand the original to check a compound name, number or figure reference. If a download or a source check fails, the popup explains why and lets you retry that selection.
+To translate a passage, select the English text and choose **Translate to Chinese**. Expand the original to check compound names, counts and figure or table references. The reader accepts counts such as “three groups” written with words or digits in Chinese. If a download or a source check fails, the popup explains why and lets you retry that selection.
+
+When two panels use the same label and have identifiable captions, click the label in the whole figure or the enlarged view to read the caption for that panel. Correcting a panel’s crop also updates which labels fall inside it.
 
 <a name="ask-questions"></a>
 
@@ -58,7 +60,9 @@ The web address stays the same as updates are published. On Windows, unzip the p
 
 **同一个词，在你的专业里怎么译？** 上传时可自动识别学科，也可手选或补充自己的术语。药物实验里的 *vehicle control* 译为「溶媒对照」。脑图里遇到某条中文没加载出来，点它旁边的「重试此处」，就能留在原位置继续读。
 
-划选一段英文，点「译为中文」，可展开原文核对化合物名称、数字和图号。遇到下载中断或译文核对失败，弹框会说明原因，可在原处只重试这段文字。
+划选一段英文，点「译为中文」，可展开原文核对化合物名称、数量、图号和表号。原文的 three groups 译为「三组」或「3 组」都能通过数量核对。遇到下载中断或译文核对失败，可以在原处只重试这段文字。
+
+两张小图用了同一个标注，且原文分别给了图注时，可以在整图或放大视图里直接点它，查看所在小图的图注。调整小图裁切后，阅读器会按新边界重新判断标注属于哪张小图。
 
 <a name="怎么提问"></a>
 

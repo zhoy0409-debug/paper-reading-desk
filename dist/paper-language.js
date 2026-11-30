@@ -18,7 +18,7 @@
     };
   }
   const glossary=loadModule('discipline-glossary.js?rev=0416');
-  const science=loadModule('scientific-translation.js?rev=0418');
+  const science=loadModule('scientific-translation.js?rev=0422');
   const runtime=loadModule('vendor/bergamot/translator.js?rev=0418');
   const logged=new WeakSet();
   function report(error,context){

@@ -236,7 +236,8 @@
       const preparing=histograms.prepareLabels().catch(()=>{});
       global.PaperLanguageText?.prioritizeLabels(preparing);
     }
-    const figureClicks=options.desk&&global.FigureClicks?.mount({session:options.desk.session,histograms,plate,modalPlate,visual,modal,notes,findPassage:options.findPassage,openSource:inspectPage});
+    const figureClicks=options.desk&&global.FigureClicks?.mount({session:options.desk.session,histograms,plate,modalPlate,visual,modal,notes,
+      panelRegion:(f,id)=>desk.figurePanelRegion(f,id),findPassage:options.findPassage,openSource:inspectPage});
     let histogramFocus=null;
     const plotHits=el('div','','hist-hit-layer');plate.append(plotHits);
     const svg=(name,attrs={})=>{const n=document.createElementNS('http://www.w3.org/2000/svg',name);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);return n};

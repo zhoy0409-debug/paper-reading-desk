@@ -41,7 +41,7 @@
     };
   }
   // Same normalized coordinates on the original figure and the expanded viewer.
-  function mount({session,histograms,plate,modalPlate,visual,modal,notes,findPassage,openSource}){
+  function mount({session,histograms,plate,modalPlate,visual,modal,notes,panelRegion,findPassage,openSource}){
     const layers=[plate,modalPlate].map(parent=>{
       const layer=document.createElement('div');layer.className='figure-click-layer';parent.append(layer);return layer;
     });
@@ -65,10 +65,8 @@
     }
     function select(m,button,index){
       close();progress.cancelTap();
-      const entry=m.entry||(m.chart?CartesianPanels.explanation(m,figure.page):null);
-      if(!entry)return;
-      const context=entry.lookup&&findPassage?.(m.text,figure.page,figure.raw.matchKey);
-      const content=context||entry;
+      const content=m.entry||(m.chart?CartesianPanels.explanation(m,figure.page):null);
+      if(!content)return;
       const card=cards[index];
       button.setAttribute('aria-pressed','true');
       const heading=PaperUI.set(document.createElement('strong'),content[0],content[1]);
@@ -77,6 +75,7 @@
       const dismiss=PaperUI.set(document.createElement('button'),'收起','Close');
       dismiss.type='button';dismiss.onclick=()=>{close();button.focus({preventScroll:true})};
       card.replaceChildren(heading,body);
+      if(content.contextOnly)body.before(PaperUI.set(document.createElement('small'),'本小图图注','Caption for this panel'));
       if(content.quote&&content[4]&&openSource){
         const page=content[4],link=PaperUI.set(document.createElement('button'),'原文 p.'+page,'Source p.'+page);
         link.type='button';link.onclick=()=>{if(index===1&&modal.open)modal.close();openSource(page,content.quote)};card.append(link);
@@ -85,7 +84,7 @@
       card.hidden=false;card.scrollIntoView({block:'nearest',behavior:'instant'});
     }
     function draw(){
-      const selected=layers.map(layer=>layer.querySelector('[aria-pressed=true]')?.title);
+      const selected=layers.map(layer=>layer.querySelector('[aria-pressed=true]')?.dataset.mark);
       list.replaceChildren();
       for(const [i,layer] of layers.entries()){
         const buttons=marks.map(m=>{
@@ -95,7 +94,8 @@
           if(refining&&!m.chart)b.dataset.provisional='true';
           b.title=ReaderLanguage.choose(entry[0],entry[1]);b.setAttribute('aria-label',b.title);b.setAttribute('aria-pressed','false');
           Object.assign(b.style,{left:100*m.x0+'%',top:100*m.y0+'%',width:100*(m.x1-m.x0)+'%',height:100*(m.y1-m.y0)+'%'});
-          if(b.title===selected[i]&&!cards[i].hidden)b.setAttribute('aria-pressed','true');
+          b.dataset.mark=[m.text,m.x0.toFixed(3),m.y0.toFixed(3)].join('|');
+          if(b.dataset.mark===selected[i]&&!cards[i].hidden)b.setAttribute('aria-pressed','true');
           b.onclick=e=>{
             e.stopPropagation();
             if(b.hasAttribute('data-provisional')&&progress.capture(e,layer))return;
@@ -124,7 +124,10 @@
     for(const p of [plate,modalPlate])p.addEventListener('click',dismiss);
     document.addEventListener('keydown',escape);document.addEventListener('reader-language-change',draw);
     async function render(f,enabled,mode,url){
-      const next=enabled&&f&&url?[f.id,mode,url].join('|'):'';
+      const panels=enabled&&f&&url?(f.raw.panels||[]).filter(p=>!p.markerParent)
+        .map(panel=>({panel,box:panelRegion?panelRegion(f.raw,panel.id):panel.region})).filter(p=>p.box):[];
+      const geometry=panels.map(({panel,box})=>[panel.id,box.x,box.y,box.width,box.height]);
+      const next=enabled&&f&&url?JSON.stringify([f.id,mode,url,geometry]):'';
       if(next===key)return;
       if(f?.id!==figure?.id)choices.open=false;
       key=next;const current=++run;marks=[];figure=f;refining=false;close();draw();
@@ -133,18 +136,44 @@
       if(!bounds)return;
       refining=true;progress.begin();
       const live=()=>current===run;
-      const resolved=new Map();
-      const sources=[{text:f.caption,page:f.raw.captionPage||f.page},...(f.raw.authorPassages||[])];
+      const original=f.raw.verifiedRegion||f.raw.pageBox||bounds;
+      const contexts=new Map();
+      function panelAt(w){
+        // PDF words are relative to the rendered region; saved crops are relative to the original figure.
+        const x0=(bounds.x+w.x0*bounds.width-original.x)/original.width,x1=(bounds.x+w.x1*bounds.width-original.x)/original.width;
+        const y0=(bounds.y+w.y0*bounds.height-original.y)/original.height,y1=(bounds.y+w.y1*bounds.height-original.y)/original.height;
+        const hits=panels.filter(({box:b})=>x0>=b.x-1e-6&&x1<=b.x+b.width+1e-6&&y0>=b.y-1e-6&&y1<=b.y+b.height+1e-6);
+        return hits.length===1?hits[0].panel:null;
+      }
+      function context(panel){
+        if(!contexts.has(panel)){
+          const sources=FigureElements.panelSources(f.raw,panel);
+          const caption=panel||f.raw.panels?.length>1?sources.filter(s=>/图注/.test(s.kind)).map(s=>s.text).join(' '):f.caption;
+          const panelId=panel?.id??(f.raw.panels?.length>1?null:undefined);
+          contexts.set(panel,{sources,caption,reading:panel?.reading,page:f.page,
+            captionPage:f.raw.captionPanelPages?.[panelId]||f.raw.captionPage||f.page,
+            lookup:(term,page)=>findPassage?.(term,page,f.raw.matchKey,panelId)});
+        }
+        return contexts.get(panel);
+      }
       function entries(words){
-        return words.filter(w=>!w.chart&&/[\p{L}]{2}|[µμ]m/u.test(w.text)&&w.text.length<=82).map(w=>{
-          if(!resolved.has(w.text)){
-            const entry=FigureElements.explain(w,{caption:f.caption,page:f.page,captionPage:f.raw.captionPage||f.page,words,sources})||
-              FigureElements.labelPassage(w.text,sources,(term,page)=>findPassage?.(term,page,f.raw.matchKey),f.page)||
-              (!f.raw.pageOnly&&!(f.raw.review&&f.raw.rasterPlate)&&FigureElements.unresolved(w.text,f.page));
-            resolved.set(w.text,entry);
+        const byPanel=new Map(),found=[];
+        for(const w of words){
+          const panel=panelAt(w);
+          if(!byPanel.has(panel))byPanel.set(panel,[]);
+          byPanel.get(panel).push(w);
+        }
+        for(const [panel,local] of byPanel){
+          const ctx=context(panel);
+          for(const w of local){
+            if(w.chart||!(/[\p{L}]{2}|[µμ]m/u.test(w.text))||w.text.length>82)continue;
+            const entry=FigureElements.explain(w,{...ctx,words:local})||
+              FigureElements.labelPassage(w.text,ctx.sources,ctx.lookup,f.page)||
+              (!f.raw.pageOnly&&!(f.raw.review&&f.raw.rasterPlate)&&FigureElements.unresolved(w.text,f.page,ctx.sources,!panel&&panels.length>1));
+            if(entry)found.push({...w,entry});
           }
-          return {...w,entry:resolved.get(w.text)};
-        }).filter(m=>m.entry);
+        }
+        return found;
       }
       function publish(found,complete=false){
         if(!live())return;
@@ -152,7 +181,7 @@
         marks=found.map(m=>mode==='figure'?m:{...m,x0:bounds.x+m.x0*bounds.width,x1:bounds.x+m.x1*bounds.width,y0:bounds.y+m.y0*bounds.height,y1:bounds.y+m.y1*bounds.height});
         draw();progress.update(marks.length,complete);
       }
-      const cacheKey=JSON.stringify([f.id,f.page,bounds]);
+      const cacheKey=JSON.stringify([f.id,f.page,bounds,geometry]);
       if(saved.has(cacheKey)){publish(saved.get(cacheKey),true);return}
       try{
         const vectors=(session.chartMarks?.(f.page,bounds,f.raw.matchKey)||[]).filter(m=>m.chart);
@@ -177,8 +206,9 @@
               }}));
             if(!live())return;
             const outlined=labels.filter(w=>w.chart);labels=labels.filter(w=>!w.chart);
-            const keys=outlined.concat(PrintedLegend.samples(labels,c).filter(k=>!outlined.some(o=>o.text===k.text&&Math.abs(o.y0-k.y0)<.02)));
-            found=[...vectors,...entries(labels.filter(w=>!keys.some(k=>k.text===w.text))),...keys];
+            const sameMark=(a,b)=>a.text===b.text&&a.x0<b.x1&&b.x0<a.x1&&a.y0<b.y1&&b.y0<a.y1;
+            const keys=outlined.concat(PrintedLegend.samples(labels,c).filter(k=>!outlined.some(o=>sameMark(k,o))));
+            found=[...vectors,...entries(labels.filter(w=>!keys.some(k=>sameMark(k,w)))),...keys];
           }
           if(!live())return;
           if(found.length){

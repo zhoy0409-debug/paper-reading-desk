@@ -196,6 +196,8 @@ function captions(lines,p,words,headingStyles,inLegendSection=false){
   if(body)chunks.push(body.captionText||body.text);
   let prev=body||firstExtent, endY=prev.y1,printedTitle='';
   const headingFont=prev.proseFont||prev.font;
+  const panelMarker=/^[（(]([a-z])(?:\s*[-–—,]\s*([a-z]))?[)）]\s+\p{L}/iu;
+  let expectedPanel='a';
   for(let k=1;k<=70;k++){
    const size=(body||line).size;
    const captionSize=x=>close(x.size,size,Math.max(1.1,size*.18))||close(x.bodySize,size,Math.max(.6,size*.10));
@@ -208,6 +210,13 @@ function captions(lines,p,words,headingStyles,inLegendSection=false){
     (Math.abs(x.x0-prev.x0)<=Math.max(4,line.size*.86)||(k===1&&x.x0>=line.x0&&x.x0-line.x0<line.size*6)||
       (k===1&&x.x0<line.x0&&line.x0-x.x0<line.size*2.4&&Math.abs(x.x1-line.x1)<line.size*2.5&&!/[.!?]$/.test(prev.text)&&(/[-,]$/.test(prev.text)||/^[a-z]/.test(x.text)))));
    if(!next)next=lines.find(continuesProse);
+   // A bold title and separately spaced (A), (B) paragraphs can form one
+   // legend. Inspect the nearest line in the same column, never skip a heading.
+   const neighbour=next||lines.find(x=>x.base>prev.base+2&&x.base-prev.base<=size*2.1&&Math.abs(x.x0-line.x0)<=size*.86);
+   const mark=neighbour&&panelMarker.exec(neighbour.text);
+   const nextPanel=mark&&mark[1].toLowerCase()===expectedPanel&&captionSize(neighbour)&&
+     Math.abs(neighbour.x0-line.x0)<=size*.86;
+   if(!next&&nextPanel)next=neighbour;
    if(!next&&!/[.!?]$/.test(prev.text)&&/\((?:right|left)(?:[- ]hand)?\s+(?:y[- ]?)?axis\)/i.test(prev.text)){
     const neighbour=lines.find(x=>x.base>prev.base+2&&x.x0<prev.x1&&x.x1>prev.x0);
     if(neighbour&&neighbour.base-prev.base<=prev.size*2.6&&Math.abs(neighbour.x0-line.x0)<line.size&&
@@ -227,7 +236,7 @@ function captions(lines,p,words,headingStyles,inLegendSection=false){
     const priorLabels=[...chunks.join(' ').matchAll(/(?:^|[.;。]\s+)([a-z])\s+(?=[A-Z])/g)];
     const nextLabel=next.text.match(/^([a-z])\s+(?=[A-Z])/);
     const firstPanel=k===1&&nextLabel?.[1]==='a'&&Math.abs(next.x0-line.x0)<3&&next.base-prev.base<line.size*1.7;
-    if(!firstPanel&&(!nextLabel||!priorLabels.length||nextLabel[1].charCodeAt(0)!==priorLabels.at(-1)[1].charCodeAt(0)+1))break;
+    if(!nextPanel&&!firstPanel&&(!nextLabel||!priorLabels.length||nextLabel[1].charCodeAt(0)!==priorLabels.at(-1)[1].charCodeAt(0)+1))break;
    }
    let continued=next.text;
    for(let end=next.x1;end< p.width;){
@@ -241,6 +250,7 @@ function captions(lines,p,words,headingStyles,inLegendSection=false){
    }
    const full=readLine(next);
    chunks.push(continued===next.text?full:continued);prev=next;endY=Math.max(endY,next.y1);
+   if(nextPanel)expectedPanel=String.fromCharCode((mark[2]||mark[1]).toLowerCase().charCodeAt(0)+1);
   }
   // Some journals continue a wide figure's caption at the top of the right column.
   // Require an unfinished left sentence, aligned type and the next panel heading.

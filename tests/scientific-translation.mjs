@@ -93,3 +93,24 @@ for(const source of ['Figure 2: See glass.','See (Fig. 3b).'])
 const network=Object.assign(new Error('missing file',{cause:new TypeError('fetch failed')}),{stage:'download'});
 await assert.rejects(selectionTranslation('We provide a unified account of climate dynamics.','en',async()=>{throw network}),e=>e===network);
 console.log('PASS empty output, wrong scientific names, mismatched units, figures and quantities, PDF line breaks and original error identity.');
+
+const counts='We compared two groups and three samples (Fig. 3b).';
+for(const zh of ['我们比较了 2 组和 3 份样本（图 3b）。','我们比较了两组和三个样本（图 3b）。']){
+  const result=await selectionTranslation(counts,'en',async()=>zh);
+  assert.equal(result.text,zh);
+}
+for(const [source,wrong] of [
+  [counts,'我们比较了 3 组和 2 份样本（图 3b）。'],
+  ['See Table 2 and Fig. 9.','见表 9 和图 2。'],
+  ['We used Table 2 to compare 9 readings.','我们用表 9 比较了 2 个读数。'],
+  ['We measured p53 in two groups.','我们在 2 组测量 q53。'],
+  ['The concentration was 5 μM.','浓度为 5 μg。'],
+  ['The temperature dropped to −5 degrees.','温度降至 5 度。'],
+  ['No samples increased after exposure.','暴露后样本升高。']
+]){
+  assert.deepEqual((await translatePassage(source,'en',async()=>wrong)).issues,['facts']);
+  await assert.rejects(selectionTranslation(source,'en',async()=>wrong),e=>e.stage==='validation');
+}
+await assert.rejects(selectionTranslation(scientific,'en',async()=>'这些化学基团包括吡啶。'),
+  e=>e.stage==='validation'&&e.reason==='terms');
+console.log('PASS equivalent counts and rejection of swapped groups, tables, identifiers, units, signs, negation and compound identities.');
