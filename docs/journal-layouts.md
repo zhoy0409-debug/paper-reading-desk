@@ -8,6 +8,8 @@ Opening all 258 main figures from the sidebar revealed matching printed title op
 
 Both editions of PMID 42248891 contain seven main figures and 99 panels each. All 198 panel selections displayed a quotation from the respective figure caption. We also clicked one prespecified element per main figure in each edition and checked all 14 explanations. All 28 source links from the captions and body passages opened a matching highlighted line. In panel 3C of the early edition, the lettering cannot reliably distinguish two readings. The reader flags that label and shows the printed panel caption. [Artwork and caption pages in both editions](#pmid-42248891)
 
+For a separate reading-order check, we selected three phrases down each column on one page of four journal PDFs. All 24 appeared in left-column-then-right-column order after upload. We also compared the images actually displayed for PMID 42248891 with independently rendered PDF pages. Each of the 14 displayed images matched its own figure most closely among the seven candidates in that edition.
+
 ## Upload results for 0.4.15
 
 The corpus contains 46 public PDFs from 38 journals. It includes 35 papers in the initial set, nine additional papers from other issues or journals, and two controls with no numbered figures. It covers English, Portuguese, French and Chinese publications, including research articles, reviews, case reports, software papers, data articles and model descriptions. Both reader versions opened the same files through the web upload control. The audit selected each indexed main figure and opened **Read explanation**. [Per-paper results](journal-layouts-0.4.15.csv) · [Corpus and publisher sources](../tests/fixtures/journal-layouts.json)

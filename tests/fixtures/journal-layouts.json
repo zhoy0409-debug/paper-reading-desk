@@ -1,5 +1,11 @@
 {
   "schema": 1,
+  "columnSamples": {
+    "gmd-gpep": {"page":2,"left":["advantageous in quantifying uncertainties","COherent Probabilistic Extended Climate","ERA5 Ensemble of Data"],"right":["datasets (Bunn et al.","application is to generate","enhancements. These include"]},
+    "PMC11707450": {"page":3,"left":["XAI enriches AI models","often leaves users uninformed","on their source. For"],"right":["records, vital sign recordings","adapted from the study","transparency empowers users"]},
+    "PMC8555657": {"page":2,"left":["Guillot et al., 2020","Exercise significantly increases this","timing, intensity, and duration"],"right":["a lower BMI (Ghane","PG measurements during postmeal","WHO Expert Consultation, 2004"]},
+    "PMC11660854": {"page":2,"left":["described as the cause","other soft tissue damage","using an upright posture"],"right":["Active Break program, implemented","gave their written informed","localized below the costal"]}
+  },
   "bodyReferencePages": {
     "aps-beam": {"1": 6},
     "PMC11707450": {"13": 20},

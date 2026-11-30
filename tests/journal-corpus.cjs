@@ -188,7 +188,13 @@ async function audit(browser, ref) {
         }
       }
     }
-    const textIndex=await page.evaluate(()=>corpusText);
+    const textIndex=await page.evaluate(sample=>{
+      if(!sample)return corpusText;
+      const compact=s=>s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+      const text=compact(corpusRows.filter(r=>r.page===sample.page).map(r=>r.text).join(' '));
+      const offsets=[...sample.left,...sample.right].map(anchor=>text.indexOf(compact(anchor)));
+      return {...corpusText,columnOrder:offsets.every((offset,i)=>offset>=0&&(!i||offset>offsets[i-1]))};
+    },manifest.columnSamples?.[ref.id]);
     return {id:ref.id, journal:ref.journal, subset:ref.subset, textIndex, extra, duplicate, errors, checks};
   } finally { await context.close(); }
 }
@@ -224,7 +230,7 @@ async function audit(browser, ref) {
       quoted:passages.filter(p=>p.quoted).length, cited:passages.filter(p=>p.citesFigure).length, highlighted:passages.filter(p=>p.highlighted).length}};
   fs.writeFileSync(reportFile, JSON.stringify({summary,results},null,2)+'\n');
   console.log(summary);
-  if (results.some(r => r.error || r.errors?.length || r.textIndex?.pages!==r.textIndex?.total || r.textIndex?.capped) ||
+  if (results.some(r => r.error || r.errors?.length || r.textIndex?.pages!==r.textIndex?.total || r.textIndex?.capped || r.textIndex?.columnOrder===false) ||
     options.includes('--strict') && (summary.extra || summary.duplicates || Object.values(counts).some(([a,b]) => a!==b) ||
       summary.missingPanelQuotes||summary.elements[0]!==summary.elements[1]||summary.sourceLinks[0]!==summary.sourceLinks[1]||
       passages.some(p=>!p.quoted||!p.citesFigure||!p.highlighted))) process.exitCode=1;
