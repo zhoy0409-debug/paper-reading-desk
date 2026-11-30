@@ -71,6 +71,10 @@ async function audit(browser, ref) {
     });
     await page.locator('input[id$="-main"]').first().setInputFiles(file);
     await page.waitForFunction(() => window.corpusModel, null, {timeout: 100000});
+    if(ref.printedTitle){
+      const titles=await page.evaluate(()=>[corpusSession.documentTitle,corpusModel.title]);
+      if(titles.some(title=>title!==ref.printedTitle))throw Error('Title differs from the printed version: '+titles.join(' / '));
+    }
     const figures = await page.evaluate(() => corpusModel.figures.filter(f => /^F:\d+$/.test(f.matchKey)).map(f => ({
       key: f.id, label: f.label, number: f.matchKey.slice(2), page: f.page, captionPage: f.captionPage,
       title: f.title, box: f.pageBox, caption: f.caption
