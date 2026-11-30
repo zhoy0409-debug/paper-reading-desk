@@ -5,31 +5,86 @@
   const clean=s=>String(s??'').replace(/\s+/g,' ').replace(/(\p{Ll})-\s+(?=\p{Ll})/gu,'$1').trim();
   const NUMBER=/^(\d{1,2}(?:\.\d{1,2}){0,2})\.?\s+(\p{Lu}[^!?]{2,88})$/u;
   const KNOWN=/^(?:abstract|introduction|background|related work|methods?|materials and methods|results?|results and discussion|discussion|conclusions?|摘要|引言|背景|方法|结果|讨论|结论)$/i;
-  const STOP=/^(?:references|bibliography|acknowledg(?:e)?ments?|参考文献|致谢)$/i;
+  const REFS=/^(?:references(?: and notes)?|bibliography|literature cited|参考文献|引用文献)$/i;
+  const ACK=/^(?:acknowledg(?:e)?ments?|致谢)$/i;
+  const APPENDIX=/^(?:appendix(?:\s+[A-Z0-9]\b.*)?|supplement(?:ary|al) (?:information|materials?|methods?|results?)|supporting information|figure (?:captions|legends)|附录(?:\s*[A-Z0-9一二三])?|补充材料|图注)$/i;
+  const ADMIN=/^(?:funding|data availability|author contributions?|competing interests|additional information|利益冲突|作者贡献)$/i;
+  const headingText=s=>s.replace(/^\d{1,2}(?:\.\d+)*[.)]?\s+/,'').replace(/[.:：]$/,'').trim();
+  const structural=s=>KNOWN.test(headingText(s))||APPENDIX.test(s)||ADMIN.test(s);
+  const captionStart=/^(?:fig(?:ure)?\.?\s*S?\d+\s*[.:|]|图\s*\d+\s*[.：|])/i;
 
-  function headings(rows){
+  // A navigation label can be printed anywhere. Start a back-matter section
+  // only when what follows reads like its contents, and resume after its end.
+  function matter(rows){
+    const excluded=new Set(),bibliography=new Set(),references=[];
+    let active='';
+    for(let i=0;i<rows.length;i++){
+      const row=rows[i],s=clean(row.text);
+      const kind=REFS.test(headingText(s))?'references':ACK.test(headingText(s))?'ack':'';
+      if(kind){
+        excluded.add(row);
+        const next=[];
+        for(let j=i+1;j<rows.length&&next.length<20;j++){
+          const t=clean(rows[j].text);
+          if(structural(t)||REFS.test(headingText(t))||ACK.test(headingText(t))||captionStart.test(t))break;
+          if(t)next.push(t);
+        }
+        const sample=next.join(' ');
+        const numbered=/^(?:\[\d+\]|\d+[.)])\s*\p{Lu}/u;
+        const citation=/(?:\b(?:19|20)\d{2}[a-z]?\b|\bdoi\b|10\.\d{4,9}\/|\bet al\.)/i;
+        const author=/^(?:(?:\[\d+\]|\d+[.)])\s*)?\p{Lu}[\p{L}’'-]+[,]?\s+(?:[A-Z]\.(?:\s|$)|[A-Z]{1,3},)/u;
+        const named=/^(?:(?:\p{Lu}[\p{L}’'-]*,?|and|&|van|von|de|der|den)\s+){1,20}\p{Lu}[\p{L}’'-]*(?:\.\s|,?\s*\((?:19|20)\d{2}[a-z]?\)\.)/u;
+        const opening=next.slice(0,3);
+        const hasEntries=opening.some(t=>author.test(t)&&numbered.test(t))||citation.test(sample)&&
+          opening.some(t=>author.test(t)||named.test(t)||numbered.test(t)&&/\b(?:doi|et al)\b|\b\d{4}[.;]/i.test(t));
+        if(kind==='references'&&hasEntries){active=kind;bibliography.add(row)}
+        else if(kind==='ack'&&/\b(?:thank\w*|support(?:ed)?|fund(?:ed|ing)?|grant|acknowledge\w*)\b|感谢|资助/i.test(sample))active=kind;
+        continue;
+      }
+      if(active&&(structural(s)||row.fig||captionStart.test(s)))active='';
+      if(!active)continue;
+      excluded.add(row);
+      if(active==='references'){bibliography.add(row);references.push(row)}
+    }
+    return {excluded,bibliography,references,body:rows.filter(r=>!excluded.has(r))};
+  }
+
+  function headings(rows,scope=matter(rows)){
     const out=[];let major=0;
+    // A following title can corroborate an unpunctuated section number after a gap.
+    const following=new Map();
+    let next=0;
+    for(let i=rows.length-1;i>=0;i--){
+      if(scope.excluded.has(rows[i])||rows[i].fig)continue;
+      const s=clean(rows[i].text),m=s.match(NUMBER);
+      if(m&&!m[1].includes('.')&&!/[.:,;]$/.test(s)&&s.split(' ').length<=14){
+        following.set(i,next);next=Number(m[1]);
+      }
+    }
     for(let i=0;i<rows.length;i++){
       const text=clean(rows[i].text);
-      if(STOP.test(text))break;
+      if(scope.excluded.has(rows[i]))continue;
       const m=text.match(NUMBER);
       if(m&&!rows[i].fig&&text.split(' ').length<=14&&!/[.:,;]$/.test(text)&&!/[=∑∼≈]/.test(text)){
         const level=m[1].split('.').length,top=Number(m[1].split('.')[0]);
-        // Section numbers only move forward one at a time, which rules out lists and table rows.
-        if(top===major||top===major+1&&level===1){major=top;out.push({at:i,level,number:m[1],title:m[2]});continue}
+        const numberedTitle=/^\d{1,2}\.\s/.test(text)&&!/[.;]\s+\p{Lu}/u.test(m[2])&&!/\b(?:19|20)\d{2}\b/.test(m[2]);
+        // Tolerate a missing heading when the numbering has a title delimiter
+        // or an independent heading signal. Do not promote a bare table value.
+        const supported=following.get(i)===top+1||numberedTitle&&top-major<=3||rows[i].heading||KNOWN.test(m[2]);
+        if(top===major&&level>1||level===1&&top>major&&(top===major+1||supported)){
+          major=top;out.push({at:i,level,number:m[1],title:m[2]});continue
+        }
       }
-      if(KNOWN.test(text)||rows[i].heading&&text.length<80)out.push({at:i,level:1,number:'',title:text});
+      if(KNOWN.test(text)||APPENDIX.test(text)||rows[i].heading&&text.length<80)out.push({at:i,level:1,number:'',title:text});
     }
-    const numbered=out.filter(h=>h.number);
-    return numbered.filter(h=>h.level===1).length>=2?numbered:out;
+    return out;
   }
   function sections(rows,figures){
-    const heads=headings(rows);
-    const end=rows.findIndex(r=>STOP.test(clean(r.text))),body=end<0?rows:rows.slice(0,end);
+    const scope=matter(rows),heads=headings(rows,scope);
     function under(level){
       const groups=[];let last=null;
       for(const f of figures){
-        const hits=body.map((r,i)=>!r.fig&&r.mentions?.includes(f.matchKey)?i:-1).filter(i=>i>=0);
+        const hits=rows.map((r,i)=>!scope.excluded.has(r)&&!r.fig&&r.mentions?.includes(f.matchKey)?i:-1).filter(i=>i>=0);
         // A paper previews its figures in the introduction. The section that discusses a figure comes after.
         const home=i=>heads.filter(h=>h.level<=level&&h.at<=i).at(-1);
         const shown=rows.findIndex(r=>r.fig===f.matchKey),near=i=>shown<0?i:Math.abs(i-shown);
@@ -97,6 +152,6 @@
       .replace(/^(?:we|our results?|these (?:results|data)|this (?:paper|study|work))\s+(?:(?:also|further|empirically|therefore|then|have)\s+)*(?:show(?:s|ed|n)?|demonstrate[sd]?|find|found|report(?:ed|s)?|reveal(?:ed|s)?)\s+(?:that\s+)?/i,'');
     return s.charAt(0).toUpperCase()+s.slice(1);
   }
-  const api={headings,sections,panelText,title,claim};
+  const api={headings,sections,matter,panelText,title,claim};
   if(typeof module==='object'&&module.exports)module.exports=api;else globalThis.PaperOutline=Object.freeze(api);
 })();

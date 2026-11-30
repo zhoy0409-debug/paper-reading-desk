@@ -8,7 +8,7 @@
 
 遇到图和图注分居两页的论文，阅读器会分别标出「图像第几页」和「图注第几页」。正文提到 Figure 3A 或 Figures 3A and 3B 时，也能从图 3 回到提及它的段落。
 
-用 38 种期刊的 46 篇 PDF 从上传开始复测。逐图核对 244 张正文图的标题和图解，给有位置参照的 237 张图检查裁切，还从每条关联的正文摘录点回原文。[查看逐篇测试结果](https://github.com/zhoy0409-debug/paper-reading-desk/blob/main/docs/journal-layouts.zh-CN.md)
+从上传开始复测了 38 种期刊的 48 份 PDF，共 720 页，其中包含同一篇论文的两个版本。逐图核对了 258 张主图的标题和图解，对 251 张有独立位置参照的插图检查了裁切，并核对了正文摘录的原页位置。[查看逐篇测试结果](https://github.com/zhoy0409-debug/paper-reading-desk/blob/main/docs/journal-layouts.zh-CN.md)
 
 **想看图解**，打开 PDF，选一张缩略图，点原图旁的「看图解」。这里会列出图注中能找到的比较、测量，以及正文中提到这张图的段落，可点页码核对。手机上点「回到图」就会回到刚才那张图或小图。有可识别的坐标或图例时，直接点图，或从「点读标注」里选。以上操作在浏览器里即可完成。纯扫描页没有可读图注时，可以查看原页、手动框选取图。[用一张真实论文图试试点读](https://zhoy0409-debug.github.io/paper-reading-desk/read/?lang=zh&sample=figure-8a)
 

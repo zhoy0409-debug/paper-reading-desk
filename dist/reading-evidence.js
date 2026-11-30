@@ -97,6 +97,41 @@
       return !headings.some(h=>text.includes(h));
     };
   }
+  // A sentence can end with "as illustrated in" immediately before a page
+  // break. Keep both printed anchors so the citation can be checked on each page.
+  function pageBreakCitations(rows,bodySentence){
+    const pages=new Map(),edges=new Map(),out=new Map();
+    const key=r=>r.text.replace(/\d+/g,'#').trim();
+    for(const r of rows)if(r.page){
+      if(!pages.has(r.page))pages.set(r.page,[]);
+      pages.get(r.page).push(r);
+    }
+    for(const page of pages.values()){
+      const keys=new Set([...page.slice(0,8),...page.slice(-8)].map(key));
+      for(const k of keys)edges.set(k,(edges.get(k)||0)+1);
+    }
+    const furniture=r=>edges.get(key(r))>=3||/^(?:https?:\/\/|\(?page number not for citation|\d{1,4}\s*$)/i.test(r.text);
+    for(const [page,items] of pages){
+      const next=pages.get(page+1);
+      if(!next)continue;
+      const tail=items.slice(-12),i=tail.findLastIndex(r=>!furniture(r));
+      const first=next.slice(0,9).find(r=>!furniture(r));
+      if(i<0||!first||tail[i].fig||tail[i].heading||!/(?:shown|illustrated|depicted|summari[sz]ed|presented|plotted)\s+in\s*$/i.test(tail[i].text))continue;
+      const citation=first.text.match(/^(?:Fig(?:ure)?\.?\s*\d+[a-z]?|图\s*\d+)[.。](?=\s|$)/i)?.[0];
+      if(!citation||!bodySentence(first.text,page+1))continue;
+      let start=i;
+      while(start>0&&/^[a-z(\d]/.test(tail[start].text)&&!/[.!?。]$/.test(tail[start-1].text)&&
+        !tail[start-1].heading&&!tail[start-1].fig&&!furniture(tail[start-1]))start--;
+      const lead=clean(tail.slice(start,i+1).map(r=>r.text).join(' ')).split(/(?<=[.!?。])\s+(?=\p{Lu})/u).at(-1);
+      if(lead.length<25||lead.length>560||!/^\p{Lu}/u.test(lead))continue;
+      const text=lead+' '+citation,refs=PaperLiterature.figureMentions(text).filter(k=>/^F:\d+$/.test(k));
+      if(refs.length!==1)continue;
+      const parts=[{page,text:lead},{page:page+1,text:citation,locateText:first.text}];
+      if(!out.has(refs[0]))out.set(refs[0],[]);
+      out.get(refs[0]).push({text,page,parts});
+    }
+    return out;
+  }
   function enrich(item,paper,session){
     const rows=item.model.rows;
     const front=clean(rows.filter(r=>r.page===1).map(r=>r.text).join(' '));
@@ -113,22 +148,21 @@
     const doi=imprint.match(/(?:https?:\/\/(?:dx\.)?doi\.org\/|\bdoi\s*:\s*)(10\.\d{4,9}\/[-.\w();/:]+)/i);
     paper.identifier=arxiv?'arxiv:'+arxiv.replace(/v\d+$/,''):doi?'doi:'+doi[1].replace(/[.,;]+$/,'').toLowerCase():'';
     paper.publicUrl=arxiv?'https://arxiv.org/pdf/'+arxiv:doi?'https://doi.org/'+doi[1].replace(/[.,;]+$/,''):'';
-    const refStart=rows.findIndex(r=>/^(?:references|bibliography|参考文献)$/i.test(clean(r.text)));
-    const back=refStart<0?[]:rows.slice(refStart+1);
-    const end=back.findIndex(r=>/^(?:appendix\b|supplementary (?:information|materials)|supporting information|附录)/i.test(clean(r.text)));
-    paper.bibliography=clean((end<0?back:back.slice(0,end)).map(r=>r.text).join(' ')).slice(0,130000);
+    const {body:bodyRows,references:back}=PaperOutline.matter(rows);
+    paper.bibliography=clean(back.map(r=>r.text).join(' ')).slice(0,130000);
     const numberedRefs=new Map();
     let ref=null;
-    for(const r of (end<0?back:back.slice(0,end))){
+    for(const r of back){
       const line=clean(r.text),m=line.match(/^(?:\[(\d{1,3})\]|(\d{1,3})\.)\s+(.+)/);
       if(m){ref={number:m[1]||m[2],page:r.page,text:m[3]};numberedRefs.set(ref.number,ref)}
       else if(ref&&line&&!r.heading&&ref.text.length<650)ref.text+=' '+line;
     }
     const designContext=StudyDesignReading.studyContext(abstract);
     const bodySentence=bodySentenceCheck(paper.figures);
+    const continued=pageBreakCitations(bodyRows,bodySentence);
     for(const f of paper.figures){
       f.designContext=designContext;
-      if(f.openHistogram)f.binningEvidence=BinningReading.documentEvidence(f,refStart<0?rows:rows.slice(0,refStart));
+      if(f.openHistogram)f.binningEvidence=BinningReading.documentEvidence(f,bodyRows);
       const cap=clean(f.caption);
       const {groups,individual,explicit:markedParts}=groupedParts(cap);
       const parts=markedParts||panelParts(individual,groups);
@@ -163,10 +197,10 @@
       // Keep complete source sentences from paragraphs which actually mention this figure.
       const direct=[],joint=[],seenText=new Set();
       const linked=s=>window.PaperLiterature.figureMentions(s).includes(f.matchKey);
-      for(let i=0;i<(refStart<0?rows.length:refStart);i++){
-        const row=rows[i];
+      for(let i=0;i<bodyRows.length;i++){
+        const row=bodyRows[i];
         if(row.fig||!row.mentions?.includes(f.matchKey))continue;
-        for(const s of PaperPanelReading.sourceSentences(rows,i)){
+        for(const s of PaperPanelReading.sourceSentences(bodyRows,i)){
           if(s.length<30||seenText.has(s)||!linked(s)||!bodySentence(s,row.page))continue;
           seenText.add(s);
           const ids=PaperLiterature.figureMentions(s).filter(k=>/^F:(?:S|ED)?\d+$/.test(k));
@@ -175,19 +209,19 @@
         }
         if(direct.length>=3)break;
       }
-      const hits=[...direct,...joint].slice(0,3);
+      const hits=[...direct,...(continued.get(f.matchKey)||[]),...joint].slice(0,3);
       f.authorPassages=hits;
       // Look in the same Results passage as the figure citation. A purpose
       // statement often precedes the sentence citing the figure by several lines.
       const aims=[];
-      for(let i=0;i<(refStart<0?rows.length:refStart)&&aims.length<2;i++){
-        const row=rows[i];
+      for(let i=0;i<bodyRows.length&&aims.length<2;i++){
+        const row=bodyRows[i];
         if(row.fig||!row.mentions?.includes(f.matchKey))continue;
         let start=i,end=i;
-        while(start>0&&i-start<8&&rows[start-1].page===row.page&&!rows[start-1].heading&&!rows[start-1].fig&&
-          !rows[start-1].mentions?.some(key=>key.startsWith('F:')&&key.replace(/(?<=\d)[A-Z]$/,'')!==f.matchKey))start--;
-        while(end+1<rows.length&&end-i<5&&rows[end+1].page===row.page&&!rows[end+1].heading&&!rows[end+1].fig)end++;
-        const statements=sentences(rows.slice(start,end+1).map(v=>v.text).join(' ')).filter(s=>bodySentence(s,row.page));
+        while(start>0&&i-start<8&&bodyRows[start-1].page===row.page&&!bodyRows[start-1].heading&&!bodyRows[start-1].fig&&
+          !bodyRows[start-1].mentions?.some(key=>key.startsWith('F:')&&key.replace(/(?<=\d)[A-Z]$/,'')!==f.matchKey))start--;
+        while(end+1<bodyRows.length&&end-i<5&&bodyRows[end+1].page===row.page&&!bodyRows[end+1].heading&&!bodyRows[end+1].fig)end++;
+        const statements=sentences(bodyRows.slice(start,end+1).map(v=>v.text).join(' ')).filter(s=>bodySentence(s,row.page));
         const cited=statements.findIndex(linked);
         if(cited<0)continue;
         const nearby=statements.slice(Math.max(0,cited-1),cited+1).join(' ');
@@ -233,7 +267,7 @@
         f.summary=clean(cap.replace(/^.*?\d+\s*[:.|：]?\s*/, '')).slice(0,470);
         f.boundary='';
       }
-      const panelBody=PaperPanelReading.passages(rows,f,bodySentence);
+      const panelBody=PaperPanelReading.passages(bodyRows,f,bodySentence);
       for(const p of f.panels)p.reading=PaperPanelReading.build(f,p,parts.get(p.id)||p.captionPart,panelBody.get(p.id));
       MarkedPlots.enrich(f,rows);
       if(f.layerStack)StackedPlots.enrich(f,rows);
