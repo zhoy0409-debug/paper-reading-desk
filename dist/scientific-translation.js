@@ -87,7 +87,7 @@ const tables=s=>matches(s,tableRef,m=>m[1].toLowerCase());
 const countWords='one two three four five six seven eight nine ten'.split(' ');
 const hanCounts='一二三四五六七八九十';
 const countedNouns=[
-  ['groups?|cohorts?', '(?:个|支)?(?:组别|组|队列)'],
+  ['groups?|cohorts?', '(?:个|支)?(?:小组|组别|组(?![分件织装成])|队列)'],
   ['samples?|specimens?', '(?:份|个|种)?(?:样本|样品|标本)'],
   ['(?:independent )?experiments?', '(?:项|次|个)?(?:独立的?)?(?:实验|试验)'],
   ['structural (?:moieties|units?|components?)', '(?:个|种|类)?结构(?:单元|基团|部分|组分)']

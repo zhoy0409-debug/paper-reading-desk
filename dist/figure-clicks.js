@@ -125,7 +125,7 @@
     document.addEventListener('keydown',escape);document.addEventListener('reader-language-change',draw);
     async function render(f,enabled,mode,url){
       const panels=enabled&&f&&url?(f.raw.panels||[]).filter(p=>!p.markerParent)
-        .map(panel=>({panel,box:panelRegion(f.raw,panel.id)})).filter(p=>p.box):[];
+        .map(panel=>({panel,box:panelRegion?panelRegion(f.raw,panel.id):panel.region})).filter(p=>p.box):[];
       const geometry=panels.map(({panel,box})=>[panel.id,box.x,box.y,box.width,box.height]);
       const next=enabled&&f&&url?JSON.stringify([f.id,mode,url,geometry]):'';
       if(next===key)return;
