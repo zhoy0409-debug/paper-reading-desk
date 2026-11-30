@@ -19,4 +19,23 @@ const rows=[r('1. Introduction'),r('See Figure 1.',['F:1']),r('2. Methods'),r('1
 const figs=['F:1','F:2','F:3'].map(matchKey=>({matchKey}));
 assert.deepEqual(O.sections(rows,figs).map(s=>[s.number,s.figures.length]),[['3',2],['4',1]]);
 assert.equal(O.sections([r('Plain text')],figs).length,1);
+const mixed=[
+ r('1. Introduction'),r('References'),r('The meters were compared at two locations.'),
+ r('2. Calibration'),r('The first gauge is shown in Figure 1.',['F:1']),
+ r('4. Sensor recovery'),r('Figure 2 shows the second gauge.',['F:2']),
+ r('5. Measurement precision'),r('References'),
+ r('1. Smith J. A useful study on pressure. J Sci. 2020.'),
+ r('Appendix A'),r('Figure 3 shows the archived readings.',['F:3'])
+];
+assert.deepEqual(O.headings(mixed).map(h=>h.title),['Introduction','Calibration','Sensor recovery','Measurement precision','Appendix A']);
+assert.deepEqual(O.sections(mixed,figs).map(s=>[s.title,s.figures.map(f=>f.matchKey)]),
+ [['Calibration',['F:1']],['Sensor recovery',['F:2']],['Appendix A',['F:3']]]);
+assert.deepEqual(O.matter(mixed).references,[mixed[9]]);
+const sidebar=['References','The authors followed World Health Organization guidance in 2019.',
+  '2. Sample collection','The printed chart is described in Figure 2.','4. Data quality','5. Further checks'].map(s=>r(s));
+assert.deepEqual(O.headings(sidebar).map(h=>h.number),['2','4','5']);
+assert.deepEqual(O.matter(sidebar).references,[]);
+assert(!O.matter(mixed).body.includes(mixed[9]));
+assert.deepEqual(O.headings([r('1. Background'),r('Acknowledgments'),r('2. Results')]).map(h=>h.number),['1','2']);
+assert.deepEqual(O.headings(['1 Introduction','2 Apparatus','99. Sensor counts','4 Calibrated response','5 Model precision'].map(s=>r(s))).map(h=>h.number),['1','2','4','5']);
 console.log('PASS sections, caption titles and panel sentences without fragments.');

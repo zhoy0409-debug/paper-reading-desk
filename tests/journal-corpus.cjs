@@ -31,20 +31,41 @@ function covers(estimated, truth) {
 async function audit(browser, ref) {
   const file = path.resolve(directory, ref.id + '.pdf');
   if (createHash('sha256').update(fs.readFileSync(file)).digest('hex') !== ref.sha256) throw Error('PDF fingerprint mismatch');
-  const context = await browser.newContext();
+  const context = await browser.newContext({serviceWorkers:'block'});
   try {
+    const origin=new URL(base).origin;
+    await context.route(/^https?:/,route=>{
+      const req=route.request();
+      return new URL(req.url()).origin===origin&&['GET','HEAD'].includes(req.method())?route.continue():route.abort();
+    });
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.goto(new URL('?lang=en', base).href, {waitUntil: 'domcontentloaded'});
     await page.addLocatorHandler(page.locator('.gd-layer .gd-skip:visible'), action => action.click());
     await page.evaluate(() => {
+      const read=PaperStoryDocuments.read;
+      PaperStoryDocuments.read=async(file,options)=>{
+        const stats={pages:0};
+        const result=await read(file,{...options,onProgress(n,total){
+          stats.pages=n;options.onProgress?.(n,total);
+        }});
+        stats.records=result.records.length;
+        stats.textPages=new Set(result.records.map(r=>r.page)).size;
+        stats.lastTextPage=result.records.at(-1)?.page||0;
+        window.corpusText=stats;
+        return result;
+      };
       const api = window.PaperReadingEvidence;
       window.PaperReadingEvidence = {...api, enrich(...args) {
         const result = api.enrich(...args);
         window.corpusModel = args[1];
         window.corpusSession = args[2];
         window.corpusRows = args[0].model.rows;
+        window.corpusText.indexed=corpusRows.length;
+        window.corpusText.total=corpusSession.totalPages;
+        window.corpusText.figurePages=corpusSession.scannedPages;
+        window.corpusText.capped=args[0].model.cap;
         return result;
       }};
     });
@@ -66,10 +87,11 @@ async function audit(browser, ref) {
       for (const f of corpusModel.figures) {
         const results = [];
         for (const h of f.authorPassages || []) {
-          const quote=compact(h.text);
-          const present=quote.length>12&&pageText.get(h.page)?.includes(quote);
-          const line=await corpusSession.locateExcerpt(h.page,h.text);
-          results.push({page:h.page,quoted:!!present,highlighted:!!line,
+          const parts=h.parts||[h];
+          const present=compact(h.text).length>12&&parts.every(part=>pageText.get(part.page)?.includes(compact(part.text)))&&
+            compact(h.text)===compact(parts.map(part=>part.text).join(' '));
+          const boxes=await Promise.all(parts.map(part=>corpusSession.locateExcerpt(part.page,part.locateText||part.text)));
+          results.push({page:h.page,quoted:!!present,highlighted:boxes.every(Boolean),
             citesFigure:PaperLiterature.figureMentions(h.text).includes(f.matchKey)});
         }
         evidence[f.id]=results;
@@ -88,6 +110,10 @@ async function audit(browser, ref) {
         imagePage: target.image ? actual?.page === target.image.page : null,
         crop: target.image ? actual?.page === target.image.page && covers(actual?.box,target.image.box) : null,
         reading: false, bodyPassages: bodyByFigure[actual?.key]||[]};
+      const expectedBodyPage=manifest.bodyReferencePages?.[ref.id]?.[target.n];
+      if(expectedBodyPage!==undefined)row.bodyReference=expectedBodyPage===null
+        ? row.bodyPassages.length===0
+        : row.bodyPassages.some(p=>p.page===expectedBodyPage&&p.quoted&&p.citesFigure&&p.highlighted);
       checks.push(row);
       if (!actual) continue;
       const tile = page.locator('.lens-cell[data-figure="'+actual.key+'"]').first();
@@ -113,22 +139,63 @@ async function audit(browser, ref) {
       row.opened = shown.includes(norm(actual.caption).slice(0,26)) || shown.includes(norm(actual.title).slice(0,26));
       if (!row.reading && process.env.CORPUS_TRACE) console.log(ref.id,target.n,notes.slice(0,650));
       if (target.panelLetters) {
+        const click=manifest.clickChecks?.[ref.doi]?.find(sample=>sample.figure===target.n);
+        const note=page.locator('.rq-paper-notes .rq-source-note').first();
+        await note.locator('summary').click();
+        row.sourceLinks=[];
+        for(const expectedPage of [target.cp,row.bodyPassages[0]?.page].filter(Boolean)){
+          const quote=note.locator('blockquote');
+          const quotedPage=Number(await quote.getAttribute('data-page'));
+          await note.getByRole('button',{name:'Locate in PDF'}).click();
+          await page.locator('.compare-sheet img[alt="PDF · p.'+quotedPage+'"]:visible').waitFor();
+          row.sourceLinks.push(quotedPage===expectedPage&&await page.locator('.compare-mark:visible').count()>0&&
+            await page.locator('.compare-status:visible').innerText()==='Matching source line');
+          await page.locator('.rq-source-back:visible').click();
+          const next=note.getByRole('button',{name:'Next passage'});
+          if(await next.isEnabled())await next.click();
+        }
         const tabs=page.locator('.st-dock .frw-panel-tab');
         const labels=await tabs.evaluateAll(items=>items.map(b=>b.dataset.panel.toUpperCase()).join(''));
         row.panels=labels===target.panelLetters;
         if (row.panels) {
+          row.panelQuotes={checked:0,missing:[]};
           for (const letter of target.panelLetters) {
             await tabs.filter({hasText:new RegExp('^'+letter+'$')}).click();
             const focus=page.locator('.rq-focus:visible');
             await focus.locator('.rq-sheet canvas:visible').first().waitFor();
             const title=await focus.locator('.rq-focus-bar').innerText();
             if (!new RegExp('(?:·|panel)\\s*'+letter+'\\b','i').test(title)) row.panels=false;
+            const hits=focus.locator('.rq-hits');
+            const badge=hits.getByRole('button',{name:'Panel '+letter,exact:true}).first();
+            if(await badge.count()){
+              await badge.focus();
+              await badge.press('Enter');
+              const text=await focus.locator('.rq-callout:visible p').first().innerText();
+              if(text.length>14&&norm(actual.caption).includes(norm(text)))row.panelQuotes.checked++;
+              else row.panelQuotes.missing.push(letter);
+            }else row.panelQuotes.missing.push(letter);
+            if(click?.panel===letter){
+              await focus.locator('[data-state=ready], [data-state=empty]').first().waitFor({timeout:70000});
+              const button=hits.getByRole('button',{name:new RegExp(click.label,'i')}).first();
+              await button.click();
+              const card=focus.locator('.rq-callout:visible');
+              const text=await card.locator('p').first().innerText();
+              row.element=click.mentions.every(term=>norm(text).includes(norm(term)))&&
+                (await card.innerText()).includes('Source · p.'+target.cp);
+            }
           }
           await page.locator('.st-dock .frw-panel-tab[data-panel=""]').click();
         }
       }
     }
-    return {id:ref.id, journal:ref.journal, subset:ref.subset, extra, duplicate, errors, checks};
+    const textIndex=await page.evaluate(sample=>{
+      if(!sample)return corpusText;
+      const compact=s=>s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+      const text=compact(corpusRows.filter(r=>r.page===sample.page).map(r=>r.text).join(' '));
+      const offsets=[...sample.left,...sample.right].map(anchor=>text.indexOf(compact(anchor)));
+      return {...corpusText,columnOrder:offsets.every((offset,i)=>offset>=0&&(!i||offset>offsets[i-1]))};
+    },manifest.columnSamples?.[ref.id]);
+    return {id:ref.id, journal:ref.journal, subset:ref.subset, textIndex, extra, duplicate, errors, checks};
   } finally { await context.close(); }
 }
 
@@ -147,18 +214,24 @@ async function audit(browser, ref) {
   try {await Promise.all([run(),run()]);} finally {await browser.close();}
   results.sort((a,b) => a.id.localeCompare(b.id));
   const counts = {};
-  for (const key of ['found','heading','captionPage','captionContent','imagePage','crop','reading','panels']) {
+  for (const key of ['found','heading','captionPage','captionContent','imagePage','crop','reading','panels','bodyReference']) {
     const values = results.flatMap(r => r.checks || []).map(c => c[key]).filter(x => typeof x==='boolean');
     counts[key] = [values.filter(Boolean).length,values.length];
   }
   const total = key => results.reduce((n,r) => n+(r[key]?.length || 0),0);
+  const focus=results.flatMap(r=>r.checks||[]).filter(c=>c.panelQuotes);
+  const elements=focus.filter(c=>typeof c.element==='boolean');
+  const links=focus.flatMap(c=>c.sourceLinks);
   const passages=results.flatMap(r=>(r.checks||[]).flatMap(c=>c.bodyPassages));
   const summary = {papers:results.length, numbered:counts, extra:total('extra'), duplicates:total('duplicate'), pageErrors:total('errors'),
+    panelQuotes:focus.reduce((n,c)=>n+c.panelQuotes.checked,0),missingPanelQuotes:focus.flatMap(c=>c.panelQuotes.missing).length,
+    elements:[elements.filter(c=>c.element).length,elements.length],sourceLinks:[links.filter(Boolean).length,links.length],
     body:{figures:results.flatMap(r=>r.checks||[]).filter(c=>c.bodyPassages.length).length, passages:passages.length,
       quoted:passages.filter(p=>p.quoted).length, cited:passages.filter(p=>p.citesFigure).length, highlighted:passages.filter(p=>p.highlighted).length}};
   fs.writeFileSync(reportFile, JSON.stringify({summary,results},null,2)+'\n');
   console.log(summary);
-  if (results.some(r => r.error || r.errors?.length) ||
+  if (results.some(r => r.error || r.errors?.length || r.textIndex?.pages!==r.textIndex?.total || r.textIndex?.capped || r.textIndex?.columnOrder===false) ||
     options.includes('--strict') && (summary.extra || summary.duplicates || Object.values(counts).some(([a,b]) => a!==b) ||
+      summary.missingPanelQuotes||summary.elements[0]!==summary.elements[1]||summary.sourceLinks[0]!==summary.sourceLinks[1]||
       passages.some(p=>!p.quoted||!p.citesFigure||!p.highlighted))) process.exitCode=1;
 })().catch(e => {console.error(e);process.exitCode=1;});

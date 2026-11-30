@@ -284,13 +284,15 @@
     const {page}=rows[i];
     let start=i,end=i;
     const boundary=r=>r.page!==page||r.fig||r.heading;
+    const ended=s=>/[.!?。]$/.test(s)&&!/(?:\b(?:Fig|Figs|Eq|Eqs|Dr|vs)\.)$/i.test(s);
     // A single line of scientific text can contain dozens of PDF runs (superscripts,
     // genotypes and signs). Use sentence boundaries, not the number of runs, to stop.
-    while(start>0&&i-start<180&&!boundary(rows[start-1])&&!/[.!?。]$/.test(rows[start-1].text))start--;
-    while(end+1<rows.length&&end-i<180&&!boundary(rows[end+1])&&!/[.!?。]$/.test(rows[end].text))end++;
-    return tidy(rows.slice(start,end+1).map(r=>r.text).join(' '))
-      .split(/(?<=[。!?])\s*|(?<!\b(?:Fig|Figs|Eq|Eqs|Dr|vs)\.)(?<=\.)\s+(?=[A-Z(])|(?<=[)\]]\.)(?=[A-Z][a-z])/u)
-      .filter(s=>s.length>=15&&!/[\u0000-\u0008\u000b-\u001f\ufffd]/u.test(s));
+    while(start>0&&i-start<180&&!boundary(rows[start-1])&&!ended(rows[start-1].text))start--;
+    while(end+1<rows.length&&end-i<180&&!boundary(rows[end+1])&&!ended(rows[end].text))end++;
+    const lines=tidy(rows.slice(start,end+1).map(r=>r.text).join(' '))
+      .split(/(?<=[。!?])\s*|(?<!\b(?:Fig|Figs|Eq|Eqs|Dr|vs)\.)(?<=\.)\s+(?=[A-Z(\p{Script=Han}])|(?<=[)\]]\.)(?=[A-Z][a-z])/u);
+    return lines.map((s,j)=>j&&/^(?:It|This) (?:is|was) (?:shown|illustrated|depicted) in (?:Fig|Table)/i.test(s)?
+      lines[j-1]+' '+s:s).filter(s=>s.length>=15&&!/[\u0000-\u0008\u000b-\u001f\ufffd]/u.test(s));
   }
   function passages(rows,figure,bodySentence=()=>true) {
     const number=figure.matchKey?.split(':')[1];const out=new Map();

@@ -121,16 +121,27 @@ function refNumber(text){
 }
 function extract(readResult){
  const rows=[], sections=[], captions=new Map(), references=new Map();
+ const records=listOf(readResult?.records);
+ const outline=typeof module==='object'&&module.exports?require('./paper-outline.js'):window.PaperOutline;
+ const scope=outline.matter(records);
  const makeSection=(key,title)=>{const group={key,title,rows:[]};sections.push(group);return group;};
  let current, currentRef, total=0, cap=false;
- const add=(text,location,isHeading,page)=>{
+ const add=(text,location,isHeading,page,record)=>{
   if(!text)return;
-  if(rows.length>=MAX_RECORDS||total+text.length>MAX_TEXT){cap=true;return;}
+  if(!readResult.fullPdf&&(rows.length>=MAX_RECORDS||total+text.length>MAX_TEXT)){cap=true;return;}
   total+=text.length;
   const original=text;
-  const fig=captionKey(text);
+  const prev=rows.at(-1);
+  // A body citation can start a printed line immediately after its preposition.
+  const continued=page&&prev?.page===page&&!prev.fig&&!prev.heading&&
+    /(?:\b(?:according to|(?:shown|reported|illustrated|depicted|summarized) in|see)|[(（])\s*$/i.test(prev.text);
+  const fig=continued?'':captionKey(text);
+  if(current?.key==='references'&&!scope.bibliography.has(record)){
+   current=null;currentRef=null;
+  }
   if(!fig){
-   const h=detectHeading(text,isHeading);
+   let h=detectHeading(text,isHeading);
+   if(h?.key==='references'&&!h.tail&&!scope.bibliography.has(record))h=null;
    if(h&&h.key){
     current=makeSection(h.key,h.label);currentRef=null;
     if(!h.tail){const row={text,location,page,heading:true};current.rows.push(row);rows.push(row);return;}
@@ -154,19 +165,25 @@ function extract(readResult){
   }else{
    row.cites=citationNumbers(text);
    row.mentions=figureMentions(text).filter(x=>x!==fig);
+   if(!fig&&page&&prev?.page===page&&!prev.fig&&!prev.heading&&
+      /(?:\bfig(?:ure)?s?\.?|图)\s*$/i.test(prev.text)&&/^\s*(?:S?\d{1,3}[a-z]?)(?!\d)/i.test(text)){
+    prev.mentions=[...new Set([...(prev.mentions||[]),...figureMentions(prev.text+' '+text)])];
+   }
   }
   if(fig){if(!captions.has(fig))captions.set(fig,[]);captions.get(fig).push(row);}
   current.rows.push(row);rows.push(row);
  };
- for(const r of listOf(readResult?.records)){
+ for(const r of records){
   const val=normal(r?.text);
   if(!val)continue;
   const anchor=inline(r.location || (Number.isFinite(r.page)?'第 '+r.page+' 页':'原文记录 '+(rows.length+1)));
   const chunks=val.split(/\n+/).map(normal).filter(Boolean);
   const page=Number.isSafeInteger(r.page)&&r.page>0?r.page:null;
-  for(let j=0;j<chunks.length;j++)add(chunks[j],anchor+(chunks.length>1?' · 文字段 '+(j+1):''),!!r.heading&&j===0,page);
+  for(let j=0;j<chunks.length;j++)add(chunks[j],anchor+(chunks.length>1?' · 文字段 '+(j+1):''),!!r.heading&&j===0,page,r);
   if(cap)break;
  }
+ // A numbered section title also delimits the sentences linked to a figure.
+ for(const h of outline.headings(rows))rows[h.at].heading=true;
  return {rows,sections,captions,references,cap};
 }
 function pastedRecords(text){
@@ -825,7 +842,7 @@ body:has(.pl-figure-host) #literaturePane{max-width:1430px}
       }else{
        const parser=window.PaperStoryDocuments;
        if(!parser?.read)throw Error('文件读取器未能加载。可先粘贴原文。');
-       result=await parser.read(file,{maxRecords:MAX_RECORDS,maxChars:MAX_TEXT,keepPdf:role==='main'&&Boolean(window.PaperFigureExtractor),
+       result=await parser.read(file,{fullPdf:/\.pdf$/i.test(file.name),maxRecords:MAX_RECORDS,maxChars:MAX_TEXT,keepPdf:role==='main'&&Boolean(window.PaperFigureExtractor),
         onProgress:(page,total)=>notice('正在读取正文 · 第 '+page+' / '+total+' 页','loading',role,'Reading the text · page '+page+' of '+total)});
       }
       const beforeMain=currentMain();

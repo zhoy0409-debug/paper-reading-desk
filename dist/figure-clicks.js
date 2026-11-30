@@ -75,7 +75,9 @@
       const dismiss=PaperUI.set(document.createElement('button'),'收起','Close');
       dismiss.type='button';dismiss.onclick=()=>{close();button.focus({preventScroll:true})};
       card.replaceChildren(heading,body);
-      if(content.contextOnly)body.before(PaperUI.set(document.createElement('small'),'本小图图注','Caption for this panel'));
+      if(content.contextOnly)body.before(PaperUI.set(document.createElement('small'),
+        content.uncertainLabel?'图中文字待核对 · 本小图图注':content.sharedOnly?'多张小图共用的图注':'本小图图注',
+        content.uncertainLabel?'Uncertain lettering · Panel caption':content.sharedOnly?'Shared panel caption':'Caption for this panel'));
       if(content.quote&&content[4]&&openSource){
         const page=content[4],link=PaperUI.set(document.createElement('button'),'原文 p.'+page,'Source p.'+page);
         link.type='button';link.onclick=()=>{if(index===1&&modal.open)modal.close();openSource(page,content.quote)};card.append(link);
@@ -165,11 +167,12 @@
         }
         for(const [panel,local] of byPanel){
           const ctx=context(panel);
-          for(const w of local){
+          for(const item of local){
+            const w=FigureElements.printedLabel(item,ctx.caption);
             if(w.chart||!(/[\p{L}]{2}|[µμ]m/u.test(w.text))||w.text.length>82)continue;
             const entry=FigureElements.explain(w,{...ctx,words:local})||
-              FigureElements.labelPassage(w.text,ctx.sources,ctx.lookup,f.page)||
-              (!f.raw.pageOnly&&!(f.raw.review&&f.raw.rasterPlate)&&FigureElements.unresolved(w.text,f.page,ctx.sources,!panel&&panels.length>1));
+              FigureElements.labelPassage(w,ctx.sources,ctx.lookup,f.page)||
+              (!f.raw.pageOnly&&!(f.raw.review&&f.raw.rasterPlate)&&FigureElements.unresolved(w,f.page,ctx.sources,!panel&&panels.length>1));
             if(entry)found.push({...w,entry});
           }
         }

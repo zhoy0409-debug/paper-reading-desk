@@ -557,7 +557,9 @@
       traceAnchor=anchor;
       activeHit?.setAttribute('aria-pressed','false');activeHit=b;b.setAttribute('aria-pressed','true');
       callout.replaceChildren(pair(el('h4'),entry[0],entry[1]),pair(el('p'),entry[2],entry[3]));
-      if(entry.contextOnly)callout.querySelector('p').before(pair(el('small'),'本小图图注','Caption for this panel'));
+      if(entry.contextOnly)callout.querySelector('p').before(pair(el('small'),
+        entry.uncertainLabel?'图中文字待核对 · 本小图图注':entry.sharedOnly?'多张小图共用的图注':'本小图图注',
+        entry.uncertainLabel?'Uncertain lettering · Panel caption':entry.sharedOnly?'Shared panel caption':'Caption for this panel'));
       if(entry.localize)PaperLanguageText.bind(callout.querySelector('p'),entry[3],{showSource:true});
       const actions=el('div','rq-actions');actions.append(locate);
       if(entry[4])actions.append(btn('对照 p.'+entry[4],'Source · p.'+entry[4],()=>source(entry[4],entry.quote)));
@@ -619,7 +621,7 @@
       function relevant(text){
         return !raw.matchKey||PaperLiterature.inFigureScope(text,raw.matchKey,id);
       }
-      for(const a of part?.raw.reading?.sources||[])if(/正文|图注/.test(a.kind)&&relevant(a.text))put(a.kind,a.page,a.text);
+      if(part)for(const a of FigureElements.panelSources(raw,part.raw))if(a.kind&&relevant(a.text))put(a.kind,a.page,a.text);
       const local=part&&!out.some(s=>/小图图注|组内共用图注/.test(s.kind))&&ModelReading.panelPassage(figure.caption,part.raw);
       if(local?.local&&local.text)put('小图图注',raw.captionPanelPages?.[id]||raw.captionPage||figure.page,local.text);
       const record=selectedModel(excerpt||'')?.model.record;
@@ -869,8 +871,10 @@
         const endX=Math.min(1,x+s.w*original.width/r.width),endY=Math.min(1,y+s.h*original.height/r.height);
         const order=['stain','sham','air','tissue'];const rank=order.indexOf(s.id);return {verified:true,priority:rank<0?10:rank,entry:s.id==='mouse'?(modelEntries()[0]||ReadingPrimer.entries.mouse):ReadingPrimer.entries[s.id],x:Math.max(0,x),y:Math.max(0,y),w:endX-Math.max(0,x),h:endY-Math.max(0,y)};
       }).filter(s=>s.w>.006&&s.h>.006);
+      const sources=FigureElements.panelSources(f.raw,p.raw);
+      const panelCaption=sources.filter(s=>/图注/.test(s.kind)).map(s=>s.text).join(' ');
       if(!fixed.length&&pageBox&&p.raw.markerBox){
-        const marker=p.raw.markerBox,entrySource=p.raw.reading?.sources?.find(s=>s.kind==='小图图注'||s.kind.startsWith('组内共用图注'));
+        const marker=p.raw.markerBox,entrySource=sources.find(s=>s.kind==='小图图注'||s.kind?.startsWith('组内共用图注'));
         const x=(marker.x-pageBox.x)/pageBox.width,y=(marker.y-pageBox.y)/pageBox.height;
         if(entrySource&&x>=0&&y>=0&&x<1&&y<1){
           const entry=[PaperUI.panelTitle(p.label,'zh'),PaperUI.panelTitle(p.label,'en'),entrySource.text,entrySource.text,entrySource.page];
@@ -886,14 +890,14 @@
           let words=await session.chartText(f.page,pageBox);
           if(current!==epoch)return;
           const capPage=f.raw.captionPanelPages?.[p.raw.id]||f.raw.captionPage||f.page;
-          const sources=FigureElements.panelSources(f.raw,p.raw);
           const lookup=(term,page)=>findPassage?.(term,page,f.raw.matchKey,p.raw.id);
           const quick=items=>{
             if(current!==epoch)return;
             const ready=[];
-            for(const w of items.slice(0,90)){
+            for(const item of items.slice(0,90)){
+              const w=FigureElements.printedLabel(item,panelCaption);
               const entry=w.chart?CartesianPanels.explanation(w,f.page):FigureElements.explain(w,{caption:f.caption,reading:p.raw.reading,page:f.page,captionPage:capPage,sources,words:items,lookupTerm})||
-                FigureElements.labelPassage(w.text,sources,lookup,f.page);
+                FigureElements.labelPassage(w,sources,lookup,f.page);
               if(entry&&w.x1>w.x0&&w.y1>w.y0)ready.push({x:w.x0,y:w.y0,w:w.x1-w.x0,h:w.y1-w.y0,entry});
             }
             if(ready.length){apply([...fixed,...ready]);pointProgress.update(fixed.length+ready.length,false)}
@@ -901,7 +905,8 @@
           quick(marks.filter(m=>m.chart).concat(words));
           if((f.raw.rasterPlate||words.filter(w=>/\p{L}{2}/u.test(w.text)).length<2)&&histograms&&current===epoch){
             const raster=await histograms.panelLabels(f.page,pageBox,()=>current===epoch,{onLabels:quick}).catch(()=>[]);
-            words=words.concat(raster.filter(a=>!words.some(b=>a.text===b.text&&Math.abs(a.x0-b.x0)<.025&&Math.abs(a.y0-b.y0)<.025)));
+            words=words.concat(raster.map(w=>FigureElements.printedLabel(w,panelCaption))
+              .filter(a=>!words.some(b=>a.text===b.text&&Math.abs(a.x0-b.x0)<.025&&Math.abs(a.y0-b.y0)<.025)));
           }
           if(current!==epoch)return;
           marks.unshift(...words.filter(w=>w.chart));
@@ -956,9 +961,9 @@
               (f.raw.rasterPlate && CompositePlate.labelGuide(t,g?.sources,f.page));
             if(!entry){
               if(word.series||!/[\p{L}]{2}/u.test(t))continue;
-              entry=FigureElements.labelPassage(t,sources,lookup,f.page);
+              entry=FigureElements.labelPassage(word,sources,lookup,f.page);
               if(!entry&&f.raw.review&&f.raw.rasterPlate)continue;
-              if(!entry){entry=FigureElements.unresolved(t,f.page,sources)}
+              if(!entry){entry=FigureElements.unresolved(word,f.page,sources)}
             }
             if(word.trace && word.series){
               entry[0]=entry[0].replace(/^图例 · /,'曲线 · ');entry[1]=entry[1].replace(/^Legend · /,'Curve · ');
