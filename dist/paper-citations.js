@@ -7,7 +7,8 @@
   const YEAR=/\b((?:19|20)\d{2})([a-z])?\b/g;
   const outline=typeof module==='object'&&module.exports?require('./paper-outline.js'):globalThis.PaperOutline;
   const years=s=>[...s.matchAll(YEAR)].map(m=>m[1]+(m[2]||''));
-  const NUMBERED=/^(?:\[(\d{1,3})\]|(\d{1,3})\.)\s+(.+)/;
+  const NUMBERED=/^(?:\[(\d{1,3})\]|(\d{1,3})[.)]|(\d{1,3})(?=\s+\p{Lu}[\p{L}’'-]+,\s+[A-Z]\.))\s+(.+)/u;
+  const apaAuthor=/^\p{Lu}[\p{L}’'-]+,\s+(?:[A-Z]\.\s*)+(?=[,(&]|\d)/u;
 
   function list(rows,scope=outline.matter(rows)){
     const back=scope.references.filter(r=>clean(r.text)&&!/^\d{1,4}$/.test(clean(r.text)));
@@ -20,10 +21,13 @@
       else{
         const done=now&&/(?:\.|\d{4}[a-z]?\)?|[\w/]{6,})$/.test(now.text)&&years(now.text).length&&/[.)]$/.test(now.text);
         const opens=/^(?:(?:van|von|de|der|den|di|da|la|le|el)\s+)*\p{Lu}[\p{L}'’.\-]*(?:[\s,]|$)/u.test(text);
-        fresh=!now||done&&opens;
+        fresh=!now||done&&opens||apaAuthor.test(text)&&years(now.text).length>0;
       }
-      if(fresh){now={number:m?Number(m[1]||m[2]):0,text:m?m[3]:text,page:r.page};entries.push(now)}
-      else if(now&&now.text.length<900)now.text+=(/-$/.test(now.text)&&/^\p{Ll}/u.test(text)?'':' ')+text;
+      if(fresh){now={number:m?Number(m[1]||m[2]||m[3]):0,text:m?m[4]:text,page:r.page,sourceLine:text};entries.push(now)}
+      else if(now&&now.text.length<900){
+        const splitDoi=/\b10\.\d{4,9}\/\S*[-/]$|\b10\.\d{4,9}\/$/i.test(now.text);
+        now.text+=(splitDoi||/-$/.test(now.text)&&/^\p{Ll}/u.test(text)?'':' ')+text;
+      }
     }
     return entries.filter(e=>e.text.length>20).map((e,i)=>{
       e.text=e.text.replace(/(\p{Ll})-\s+(?=\p{Ll})/gu,'$1');
@@ -50,9 +54,10 @@
   function mentions(text){
     const found=[];
     const add=(index,raw,who,year,number)=>found.push({index,length:raw.length,raw,who,year,number});
-    for(const m of text.matchAll(/\[(\d{1,3}(?:\s*[,–-]\s*\d{1,3})*)\]/g)){
+    for(const m of text.matchAll(/\[(\d{1,3}(?:\s*[,–-]\s*\d{1,3})*)\]|[（(](\d{1,3}(?:\s*[,–-]\s*\d{1,3})*)[)）](?=\s*[.,;。；，])/g)){
+      if(m[2]&&(!/\p{L}{3}[\s)]*$/u.test(text.slice(0,m.index))||/\b(?:fig(?:ure)?|table|panel|group|eq(?:uation)?|condition|case|step|grade|type|stage|model)\s*$/i.test(text.slice(0,m.index))))continue;
       const numbers=[];
-      for(const part of m[1].split(',')){
+      for(const part of (m[1]||m[2]).split(',')){
         const [a,b]=part.split(/[–-]/).map(Number);
         for(let n=a;n<=(b||a)&&n-a<20;n++)numbers.push(n);
       }
@@ -88,9 +93,21 @@
 
   function build(rows=[]){
     const scope=outline.matter(rows),entries=list(rows,scope),body=scope.body;
-    function find(text){
+    const marks=new Map();
+    for(const r of body)if(r.printedCitations?.length){
+      if(!marks.has(r.page))marks.set(r.page,[]);
+      marks.get(r.page).push(...r.printedCitations);
+    }
+    function find(text,page){
       const out=[];
       for(const m of mentions(text))for(const entry of resolve(entries,m))out.push({...m,entry});
+      for(const {prefix,number} of marks.get(page)||[]){
+        const escaped=prefix.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+        const match=new RegExp('(?:^|[^\\p{L}])'+escaped+'\\s*('+number+')(?=\\s*[,.;:，。；])','u').exec(text);
+        if(!match)continue;
+        const m=mentions('['+number+']')[0];
+        for(const entry of resolve(entries,m))out.push({index:match.index+match[0].length-number.length,length:number.length,raw:number,entry});
+      }
       return out;
     }
     const sentence=(text,index)=>{
@@ -116,7 +133,7 @@
     function forFigure(f){
       const groups=new Map();
       const add=(text,page,where)=>{
-        for(const hit of find(text)){
+        for(const hit of find(text,page)){
           const g=groups.get(hit.entry.id)||{entry:hit.entry,uses:[]};
           const quote=sentence(text,hit.index);
           if(g.uses.length<3&&!g.uses.some(u=>u.quote===quote))g.uses.push({quote,page,where});

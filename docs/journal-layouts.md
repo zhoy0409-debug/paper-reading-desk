@@ -4,6 +4,8 @@
 
 On the same Windows PC in Edge, we uploaded the 60-page reference version of PMID 42248891, opened every panel in Figures 1 through 4, then opened Figure 5. Its first image took 23.6 seconds to appear on 0.4.24 and 3.2 seconds on 0.4.25. The earlier version continued rasterizing panels after the reader left them. The new version checks the selection before rasterizing and skipped 61 obsolete requests during this run. These timings apply to this sequence on the test machine.
 
+The journal PDF for PMID 42248891 stores `AÎ²` and `5Ã—FAD` in its metadata. The printed title uses `Aβ` and `5×FAD`. The reader accepts a decoding correction only when the full corrected title occurs on the first page. Both uploaded editions matched the printed title. We also exported Figures 4B and 5C from the journal edition and checked each slide's image, edited explanation, source page, and title in the PPTX.
+
 ## Windows update check for 0.4.24
 
 We opened the same local address in two Edge tabs. After the server switched releases, the second tab still opened the cached 0.4.23 entry page. With the 0.4.24 server it opened the new page even when both files had the same modification time. Restarting preserves the original language and port. This release uses the same PDF reading bundle as the 0.4.23 upload audit below.

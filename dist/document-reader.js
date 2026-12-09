@@ -98,9 +98,11 @@
           const data = await source.text(page);
           const items=await window.PaperFigureExtractor?.printedTextItems?.(page,data,source.pdfjs).catch(()=>data.items)??data.items;
           let idx=0;
-          for(const line of PdfReadingOrder.lines(items,page.getViewport({scale:1}))){
+          const marks=[];
+          for(const line of PdfReadingOrder.lines(items,page.getViewport({scale:1}),marks)){
             if(ctx.full)break;
-            ctx.add('第 '+n+' 页 · 文字段 '+(++idx),line,{page:n});
+            const printedCitations=marks[idx];
+            ctx.add('第 '+n+' 页 · 文字段 '+(++idx),line,printedCitations?{page:n,printedCitations}:{page:n});
             recordsInBatch++;charsInBatch+=line.length;
             if(options.fullPdf&&(recordsInBatch>=batchRecords||charsInBatch>=batchChars)){
               await new Promise(resolve=>setTimeout(resolve,0));

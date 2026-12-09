@@ -214,8 +214,8 @@
     const {aims,background}=review?reviewOverview(early,new Set()):studyOverview(early,new Set());
     return questions.resolve({title,rows:front,aims,gaps:background,checked,titleConfirmed});
   }
-  function local({rows,figures,title,sections,review=false,centralQuestion}){
-    const all=sentences(rows),used=new Set(),last=Math.max(1,...all.map(s=>s.page));
+  function local({rows,figures,title,sections,review=false,centralQuestion,passages=sentences(rows)}){
+    const all=passages,used=new Set(),last=all.reduce((max,s)=>Math.max(max,s.page),1);
     const early=frontOf(all,last);
     const late=all.filter(s=>/discussion|conclusion|limitation|讨论|结论/.test(s.section));
     const tail=late.length?late:all.filter(s=>s.page>=last*.75);
@@ -382,6 +382,6 @@
     walk(tree);
     return stats;
   }
-  const api={sentences,local,paperQuestion,excerpt,outlineExcerpt,prompt,parse,verify};
+  const api={sentences,splitSentences,local,paperQuestion,excerpt,outlineExcerpt,prompt,parse,verify};
   if(typeof module==='object'&&module.exports)module.exports=api;else globalThis.ReadingMapData=Object.freeze(api);
 })();
