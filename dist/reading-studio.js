@@ -238,7 +238,7 @@
     const literature=ReadingLiterature.mount({notes,paper,open:source});
     const thread=track?ReadingThread.mount({workbench,track,tabs,model,paper}):null;
     const figureById=new Map(model.figures.map(f=>[f.id,f]));
-    const map=ReadingMap.mount({workbench,model,paper,state,save,select,source,thumb:id=>lens.thumb(figureById.get(id)),
+    const map=ReadingMap.mount({workbench,model,paper,state,save,select(id){select(id);compare.showFigure()},source,thumb:id=>lens.thumb(figureById.get(id)),
       openPanel(id,letter){if(id)select(id);[...tabs.querySelectorAll('.frw-panel-tab')].find(b=>b.dataset.panel?.toUpperCase()===letter.toUpperCase())?.click()}});
     const deck=ReadingDeck.mount({workbench,model,paper,state,save,render,desk:panelDesk,overview:map.overview,changed:()=>drawBasket()});
     let followed='';

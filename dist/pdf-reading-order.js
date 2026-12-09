@@ -2,7 +2,7 @@
 (() => {
   'use strict';
 
-  function fragments(items, view) {
+  function fragments(items,view,referenceRuns) {
     const parts=[];
     let line=0, part, previous, ink, spaces='';
     function endLine() { line++;part=null;ink=null;spaces=''; }
@@ -26,6 +26,8 @@
         }else{
           part.text+=separator+item.str;part.right=Math.max(part.right,x+width);
         }
+        const reference=referenceRuns?.get(item);
+        if(reference)(part.references??=[]).push(reference);
         ink={right:x+width};spaces='';
       }else spaces+=item.str;
       if(item.hasEOL)endLine();
@@ -106,13 +108,33 @@
     });
   }
 
-  function lines(items,view){
-    const parts=columnOrder(fragments(items,view),view.width),out=[];
+  // Keep the measured baseline as evidence for numbered citations without changing selectable text.
+  function printedReferences(items,view){
+    const runs=items.filter(p=>p.str?.trim()&&p.transform?.length===6),marks=new Map();
+    for(let i=1;i<runs.length-1;i++){
+      const p=runs[i],left=runs[i-1],right=runs[i+1],number=p.str.trim();
+      if(!/^\d{1,3}(?:\s*[,–-]\s*\d{1,3})*$/.test(number)||!/^\s*[.,;:，。；]/.test(right.str))continue;
+      const prefix=left.str.trim().match(/[\p{L}][\p{L}’'-]{3,}[.)]?$/u)?.[0];
+      if(!prefix||/^(?:meters?|metres?|centimeters?|centimetres?|millimeters?|millimetres?|seconds?|minutes?|hours?|pixels?|figure|table|equation|panel|group|stage)$/i.test(prefix))continue;
+      if([left,p,right].some(r=>Math.abs(view.transform[1]*r.transform[0]+view.transform[3]*r.transform[1])>1))continue;
+      const size=left.height||Math.abs(left.transform[3]),small=p.height||Math.abs(p.transform[3]);
+      if(small>size*.86||small<size*.4)continue;
+      const at=r=>view.convertToViewportPoint(r.transform[4],r.transform[5]);
+      const [x,y]=at(p),[lx,ly]=at(left),[rx,ry]=at(right);
+      if(ly-y<size*.14||ly-y>size*.75||Math.abs(ry-ly)>size*.35)continue;
+      if(Math.abs(x-lx-left.width)>size*.65||Math.abs(x+p.width-rx)>size*.8)continue;
+      marks.set(p,{prefix,number});
+    }
+    return marks;
+  }
+  function lines(items,view,marks){
+    const parts=columnOrder(fragments(items,view,marks&&printedReferences(items,view)),view.width),out=[];
     let previous;
     for(const p of parts){
       if(previous&&p.line===previous.line&&p.column===previous.column&&p.band===previous.band)
         out[out.length-1]+=(p.separator||'')+p.text;
       else out.push(p.text);
+      if(p.references)(marks[out.length-1]??=[]).push(...p.references);
       previous=p;
     }
     return out;

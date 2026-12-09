@@ -22,6 +22,8 @@ on:
       - 'tests/portable-entry-cache.py'
       - 'tests/portable-update-test.py'
       - 'tests/paper-map-browser.cjs'
+      - 'tests/research-trail.cjs'
+      - 'tests/research-trail-browser.cjs'
       - 'tests/tour-media.py'
       - 'tests/fixtures/tour-scenes.json'
       - 'scripts/record-walkthrough.cjs'
@@ -100,6 +102,8 @@ jobs:
           fi
           python3 tests/tour-media.py
           node tests/paper-map-browser.cjs http://127.0.0.1:8174/read/
+          node tests/research-trail.cjs
+          node tests/research-trail-browser.cjs http://127.0.0.1:8174/read/
           node tests/subject-glossary-browser.cjs http://127.0.0.1:8174/read/
           python3 tests/portable-update-test.py
           python3 tests/portable-entry-cache.py

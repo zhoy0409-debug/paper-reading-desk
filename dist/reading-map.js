@@ -11,6 +11,8 @@
     const host=el('section','mm');host.setAttribute('aria-label','论文脑图 / Mind map of the paper');workbench.append(host);
     const bar=el('header','mm-bar'),status=el('span','mm-status'),which=el('div','mm-which');
     const title=ui('h2','','论文脑图','Mind map');
+    const trailButton=button('mm-trail-toggle','文献脉络','Research trail',()=>showTrail(!trailOpen));
+    trailButton.setAttribute('aria-pressed','false');
     const own=button('','原句版','Source sentences',()=>use(false)),ai=button('','AI 梳理版','AI outline',()=>use(true));
     which.append(own,ai);
     const tidy=button('mm-ai','让 AI 帮我梳理','Let AI organize it',openPanelAI);
@@ -34,11 +36,15 @@
       view?.fit();
     });
     wider.setAttribute('aria-pressed','false');tools.append(wider);
-    bar.append(title,which,status,tidy,tools);host.append(bar);
+    bar.append(title,trailButton,which,status,tidy,tools);host.append(bar);
     const body=el('div','mm-body');host.append(body);
+    const trailPane=el('div','mm-trail-pane');trailPane.hidden=true;host.append(trailPane);
+    let trailOpen=false,trail=null,passages;
+    const review=PaperFigureContext.isReview(rows);
+    const sourcePassages=()=>passages??=ReadingMapData.sentences(rows);
 
     function localTree(){
-      const tree=ReadingMapData.local({rows,figures:raws,title:paper.title,sections:paper.sections||[],review:PaperFigureContext.isReview(rows),centralQuestion:paper.centralQuestion});
+      const tree=ReadingMapData.local({rows,figures:raws,title:paper.title,sections:paper.sections||[],review,centralQuestion:paper.centralQuestion,passages:sourcePassages()});
       if(raws.some(f=>f.editorGuide)){
         for(const branch of tree.children.filter(isOverview)){
           for(const node of branch.children){
@@ -131,21 +137,34 @@
       workbench.append(d);d.showModal();
     }
     let now='';
+    function showBesideMap(){
+      if(workbench.classList.contains('mm-wide'))wider.click();
+      if(matchMedia('(max-width:1000px)').matches)workbench.dispatchEvent(new CustomEvent('studio-view',{detail:'read'}));
+    }
+    function showSource(page,quote){showBesideMap();source(page,quote)}
+    function showFigure(id){showBesideMap();select(id)}
+    function showTrail(on){
+      trailOpen=on;host.classList.toggle('mm-trail-open',on);body.hidden=on;trailPane.hidden=!on;
+      trailButton.setAttribute('aria-pressed',String(on));
+      PaperUI.set(title,on?'文献脉络':'论文脑图',on?'Research trail':'Mind map');
+      PaperUI.set(trailButton,on?'返回脑图':'文献脉络',on?'Back to mind map':'Research trail');
+      if(on&&!trail){
+        const data=ResearchTrail.collect({passages:sourcePassages(),figures:raws,overview:localTree().children,citations:paper.citations,review});
+        trail=ResearchTrailView.mount(trailPane,{paper,review,data,source:showSource,figure:showFigure});
+      }
+      if(!on)view?.layout();
+    }
     function show(){
       if(!view){
         view=ReadingMapView.mount(body,{
-          figure:id=>{if(workbench.classList.contains('mm-wide'))wider.click();select(id);if(matchMedia('(max-width:1000px)').matches)workbench.dispatchEvent(new CustomEvent('studio-view',{detail:'read'}))},name:id=>(byId.get(id)?.label||'').replace(/^Fig(?:ure)?\.?\s*/i,ReaderLanguage.choose('图 ','Figure ')),
-          source:(page,quote)=>{
-            if(workbench.classList.contains('mm-wide'))wider.click();
-            if(matchMedia('(max-width:1000px)').matches)workbench.dispatchEvent(new CustomEvent('studio-view',{detail:'read'}));
-            source(page,quote);
-          },panel:(id,letter)=>{if(workbench.classList.contains('mm-wide'))wider.click();openPanel(id,letter);if(matchMedia('(max-width:1000px)').matches)workbench.dispatchEvent(new CustomEvent('studio-view',{detail:'read'}))},thumb,refs:id=>paper.citations?.forFigure(byId.get(id)?.raw||{}).length||0});
+          figure:showFigure,name:id=>(byId.get(id)?.label||'').replace(/^Fig(?:ure)?\.?\s*/i,ReaderLanguage.choose('图 ','Figure ')),
+          source:showSource,panel:(id,letter)=>{showBesideMap();openPanel(id,letter)},thumb,refs:id=>paper.citations?.forFigure(byId.get(id)?.raw||{}).length||0});
         view.mark(now);draw();
       }else view.layout();
     }
     function isOverview(branch){return ['background','aim','finding'].includes(branch.key)}
     return {show,overview:()=>localTree().children.filter(isOverview),
-      mark(id){now=id;view?.mark(id)},destroy(){view?.destroy();host.remove()}};
+      mark(id){now=id;view?.mark(id)},destroy(){trail?.destroy();view?.destroy();host.remove()}};
   }
   window.ReadingMap=Object.freeze({mount});
 })();

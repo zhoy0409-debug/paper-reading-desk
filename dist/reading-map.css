@@ -65,6 +65,26 @@
 .mm-ai:hover{background:#2c313c}
 .mm-tools{flex:none;display:flex;gap:2px}.mm-tools button{min-width:32px;height:32px;padding:0 8px;border:0;border-radius:8px;background:none;color:var(--muted);font:500 13px/1 var(--sans);cursor:pointer}.mm-tools button:hover{background:var(--surface-2);color:var(--ink)}
 .mm-body{position:relative;min-height:0;overflow:hidden}
+.mm-trail-toggle,.trail-actions button,.trail-references button,.trail-section>button,.trail-choices button{
+  border:1px solid var(--line-strong);border-radius:8px;padding:5px 10px;background:#fff;color:var(--ink);font:550 13px/1.5 var(--sans);cursor:pointer}
+.mm-trail-toggle:hover,.research-trail button:hover{border-color:var(--link);color:var(--link)}
+.mm-trail-open :is(.mm-status,.mm-which,.mm-tools,.mm-ai),.mm [hidden].mm-body,.mm [hidden].mm-trail-pane{display:none}
+.mm-trail-pane{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.research-trail{max-width:78ch;margin:0 auto;padding:18px clamp(14px,3vw,34px) 48px;overflow-wrap:anywhere;color:var(--ink)}
+.research-trail h2,.research-trail h3,.research-trail h4{margin:0;font-family:var(--sans);line-height:1.4}
+.research-trail h2,.research-trail h4{font-size:14px}.research-trail h3{font-size:17px}
+.research-trail>article{font-weight:600}
+.trail-section{border-top:1px solid var(--line);padding:17px 0}
+.trail-section:first-child{border:0}.trail-section h4{margin-top:12px}
+.trail-section>small,.trail-section>p,.trail-actions small{font:400 13px/1.6 var(--sans);color:var(--muted)}
+.trail-passage{margin:12px 0;padding-left:13px;border-left:2px solid var(--line-strong)}
+.trail-passage p{margin:0 0 7px;line-height:1.65}.trail-actions,.trail-choices>div{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.research-trail summary{width:fit-content;cursor:pointer;color:var(--link);font-size:13px;padding:5px 0}
+.trail-references{margin-top:4px}.trail-references>div{margin:7px 0}.trail-references cite{display:block;font:400 13px/1.65 var(--sans)}
+.trail-references a,.trail-choices a,.trail-citations a{color:var(--link);text-underline-offset:2px}.trail-references a{margin-left:8px}
+.trail-citations{padding-left:1.5em}.trail-citations:empty,.trail-status:empty{display:none}
+.trail-citations li{margin:.5em 0;line-height:1.5}.trail-citations span{margin-right:7px;color:var(--muted);font-variant-numeric:tabular-nums}
+.trail-choices{font-size:13px}.trail-choices>div{margin:5px 0}
 .mm-view{position:absolute;inset:0;overflow:hidden;cursor:grab;background:#fff;touch-action:none}
 .mm-view.mm-grab{cursor:grabbing}
 .mm-ground{position:absolute;left:0;top:0;transform-origin:0 0}.mm-glide .mm-ground{transition:transform .4s var(--ease)}

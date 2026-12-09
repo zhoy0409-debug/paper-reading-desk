@@ -155,6 +155,7 @@ function extract(readResult){
   if(!current)current=makeSection('unclassified','其他原文／结构未识别');
   if(fig&&current.key==='references') current=makeSection('captions','图表图注');
   const row={text:original,location,page,fig};
+  if(record?.printedCitations)row.printedCitations=record.printedCitations;
   if(current.key==='references'){
    const number=refNumber(text);
    if(number){

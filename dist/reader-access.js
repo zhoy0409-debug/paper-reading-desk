@@ -9,14 +9,14 @@
     if(!res.ok)throw Error('Reading service unavailable');
     return res.json();
   }
-  async function fetchIndex(url,signal,format='json'){
+  async function fetchIndex(url,signal,format='json',timeout=5000){
     const controller=new AbortController();
     const abort=()=>controller.abort();
     if(signal?.aborted)abort();else signal?.addEventListener('abort',abort,{once:true});
-    const timer=setTimeout(abort,5000);
+    const timer=setTimeout(abort,timeout);
     try{
       const res=await fetch(url,{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer'});
-      if(!res.ok)throw Error('Index unavailable');
+      if(!res.ok)throw Object.assign(Error('Index returned HTTP '+res.status),{status:res.status});
       return await (format==='xml'?res.text():res.json());
     }finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);}
   }
@@ -135,7 +135,7 @@
     const base=window.ReaderLanguage?.current==='en'?'https://scholar.google.com/scholar?q=':'https://xueshu.baidu.com/s?wd=';
     return base+encodeURIComponent(query);
   }
-  window.ReaderAccess={local,search,scholarURL,connections,webChat,
+  window.ReaderAccess={local,search,fetchIndex,scholarURL,connections,webChat,
     options:()=>local?localAPI('reading-options'):Promise.resolve(ReaderBrowserModels.options()),
     outline:(body,signal)=>local?localAPI('reading-outline',body,signal):ReaderBrowserModels.outline(body,signal),
     ask:async(body,signal)=>{
