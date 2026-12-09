@@ -115,6 +115,7 @@
     clearTimeout(pendingTour);
     if(seen()[kind])return;
     pendingTour=setTimeout(()=>{
+      if(kind==='read'&&!document.querySelector('.frw.st[data-view="read"]'))return;
       if(window.getSelection()?.isCollapsed===false||document.querySelector('.local-translation:not([hidden]),.rq-callout:not([hidden])'))return;
       if((kind==='read')===!!document.querySelector('.pl-reader.pl-loaded')&&!seen()[kind])tour(kind);
     },kind==='read'?1400:700);

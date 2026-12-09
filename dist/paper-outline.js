@@ -30,9 +30,9 @@
           if(t)next.push(t);
         }
         const sample=next.join(' ');
-        const numbered=/^(?:\[\d+\]|\d+[.)])\s*\p{Lu}/u;
+        const numbered=/^(?:\[\d+\]|\d+[.)]|\d+\s)\s*\p{Lu}/u;
         const citation=/(?:\b(?:19|20)\d{2}[a-z]?\b|\bdoi\b|10\.\d{4,9}\/|\bet al\.)/i;
-        const author=/^(?:(?:\[\d+\]|\d+[.)])\s*)?\p{Lu}[\p{L}’'-]+[,]?\s+(?:[A-Z]\.(?:\s|$)|[A-Z]{1,3},)/u;
+        const author=/^(?:(?:\[\d+\]|\d+[.)]|\d+\s)\s*)?\p{Lu}[\p{L}’'-]+[,]?\s+(?:[A-Z]\.(?:[, ]|$)|[A-Z]{1,3},)/u;
         const named=/^(?:(?:\p{Lu}[\p{L}’'-]*,?|and|&|van|von|de|der|den)\s+){1,20}\p{Lu}[\p{L}’'-]*(?:\.\s|,?\s*\((?:19|20)\d{2}[a-z]?\)\.)/u;
         const opening=next.slice(0,3);
         const hasEntries=opening.some(t=>author.test(t)&&numbered.test(t))||citation.test(sample)&&

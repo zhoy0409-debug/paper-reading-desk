@@ -19,6 +19,8 @@ Preparing a journal club talk? Open a paper, click a figure label to see what it
 
 [See the study’s aims on its map](docs/guide/studio-map-en.webp) · [Follow Figure 8 to its supporting evidence](docs/guide/studio-map-figure-en.webp)
 
+Open **Map → Research trail** to follow a paper across the literature. Expand a passage about earlier work to see the references the authors cited there. In the contribution section, open a figure or jump to its source passage. Choose **Find citing papers** to look up later citations in a public index. To see why another paper cited this one, follow its link and read the citing passage.
+
 When artwork and captions are on different pages, selecting a figure opens the artwork and its caption link opens the printed legend. For manuscripts with grouped legends and unnumbered plates at the end, the reader links the two series when their counts, order and page locations agree. Select a printed panel letter to open its close-up. [See the seven figures and 99 panels in two editions of the same paper](docs/journal-layouts.md#pmid-42248891)
 
 **Reading in Chinese?** The upload screen suggests a subject glossary. You can choose another field or add your own terms. The glossaries distinguish a drug’s delivery vehicle from a vehicle in a traffic study. If one map entry fails to translate, use its retry button to continue where you were.
@@ -55,6 +57,8 @@ The web address stays the same as updates are published. On Windows, unzip the p
 4. **把读过的内容留下来。** 导出到 Obsidian，把选好的小图、笔记和原文页码放在一起。准备英文汇报时，划选陌生术语或整句，点「听英文」即可跟读。
 
 [看这篇论文的研究目的](docs/guide/studio-map-zh.webp) · [看图 8 和支持它的原文证据](docs/guide/studio-map-figure-zh.webp)
+
+打开「脑图 → 文献脉络」，可以顺着一个科学问题往前、往后读。展开前人工作的原句，可以看到作者在这里引用了哪篇文献。在「本文推进了什么」里，可以打开对应的图，或回到 PDF 的原文页。点「查询后续引用」能找到后来引用本文的论文，点论文题名即可到来源查看具体引用理由。
 
 遇到插图与图注分开排版的论文，点图号打开插图，点图注页码查看原文。有些早期稿先集中列图注，再把无编号的图版放在文末。阅读器会核对数量、顺序和页位，能对应上才逐图关联。点小图字母可以打开对应特写。[看同一篇论文两个 PDF 版本的 7 张主图和 99 张小图](docs/journal-layouts.zh-CN.md#pmid-42248891)
 
