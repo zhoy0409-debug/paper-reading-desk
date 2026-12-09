@@ -50,6 +50,15 @@ const mapButton='.st-views [data-view="map"]',toggle='.mm-trail-toggle',pane='.r
     await page.locator(mapButton).click();
     await page.locator(toggle).click();
     await page.locator(pane+' [data-trail=citing]').waitFor();
+    // A first-use figure tour scheduled before switching views must not cover the trail.
+    await page.evaluate(async()=>{
+      const key='reading-desk.guide.v1',saved=localStorage.getItem(key);
+      try{
+        localStorage.removeItem(key);ReadingGuide.auto('read');
+        await new Promise(resolve=>setTimeout(resolve,1550));
+        if(document.querySelector('.gd-layer:not(.gd-out)'))throw Error('Figure tour opened over the research trail');
+      }finally{if(saved!==null)localStorage.setItem(key,saved);}
+    });
     if(process.env.READER_TRAIL_SCREENSHOT)await page.screenshot({path:process.env.READER_TRAIL_SCREENSHOT});
     const prior=page.locator('[data-trail=prior] .trail-passage').first();
     assert(await prior.count(),'Expected prior work in '+path.basename(file));
