@@ -31,10 +31,11 @@ assert.deepEqual(marks('optical sensing',700,12),[]);
 assert.deepEqual(marks('square meters',704,8),[]);
 const quote='Earlier work described an optical sensing mechanism [1].';
 const gap='Further studies are therefore required to explain the optical changes [3].';
-const test=collect({passages:[quote,gap,'It changes the response at longer wavelengths [2].','The resolution was k \x1c n in this experiment [3].'].map(text=>({text,page:2,section:'introduction'})),citations:book,overview:[],review:false,
+const earlier='We previously described a calibration for optical fibers [2].';
+const test=collect({passages:[quote,gap,earlier,'We use the term optical sensing for this measurement [1].','It changes the response at longer wavelengths [2].','The resolution was k \x1c n in this experiment [3].'].map(text=>({text,page:2,section:'introduction'})),citations:book,overview:[],review:false,
   figures:[{id:'F:3@6',label:'Fig. 3',page:6,captionPage:7,caption:'Figure 3. Signals measured under different illumination.'}]});
 assert.equal(test.prior[0].refs[0].number,1);
-assert.deepEqual(test.prior.map(n=>n.text),[quote]);
+assert.deepEqual(test.prior.map(n=>n.text),[quote,earlier]);
 assert.deepEqual(test.gaps.map(n=>n.quote),[gap]);
 assert.equal(test.figures[0].page,7);
 assert.equal(test.figures[0].kind,'caption');

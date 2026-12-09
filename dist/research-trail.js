@@ -9,11 +9,14 @@
   // A source link cannot recover a missing mathematical symbol or the subject of a detached sentence.
   const detached=/^(?:it |they |its |this (?:is|was|has|had) |these (?:are|were) |它们?|其(?:可|能|为))/i;
   const legible=s=>!/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffd\ue000-\uf8ff]/u.test(s);
+  const ownWork=/^(?:here[, ]|(?:in )?(?:this|the present|our) (?:study|work|paper|review)\b|we\b|本研究|本文|我们)/i;
+  const ownPrior=/^(?:we (?:have )?(?:previously|formerly) |(?:in )?our (?:previous|earlier|prior) (?:work|reports?|studies)|我们(?:先前|此前|曾经)|在我们此前)/i;
   const evidence=s=>({text:s.text,quote:s.text,page:s.page});
   function priorWork(early,book,background){
     const candidates=[];
     for(const s of early){
-      if(openQuestion.test(s.text)||detached.test(s.text)||reported.test(s.text)||/^(?:here[, ]|in (?:this|the present) (?:study|work)|本研究|本文)/i.test(s.text))continue;
+      if(openQuestion.test(s.text)||detached.test(s.text))continue;
+      if((ownWork.test(s.text)||reported.test(s.text))&&!ownPrior.test(s.text))continue;
       const hits=book?.find(s.text,s.page)||[];
       const refs=[...new Map(hits.map(h=>[h.entry.id,h.entry])).values()];
       if(!refs.length&&!priorCue.test(s.text))continue;
