@@ -37,7 +37,7 @@ async function check(page, url) {
   await inspect();
 }
 (async()=>{
-  const browser = await chromium.launch({channel:'msedge'});
+  const browser = await chromium.launch({channel:process.env.READER_BROWSER_CHANNEL || (process.platform==='win32'?'msedge':'chromium')});
   try {
     const page = await browser.newPage({viewport:{width:1512,height:1120}});
     await check(page,process.argv[2]);

@@ -15,7 +15,7 @@ def build(runtime, output):
     if hashlib.sha256(runtime.read_bytes()).hexdigest() != RUNTIME_SHA256:
         raise ValueError('Expected python-3.14.10-embed-amd64.zip from python.org')
     files = ['start.cmd', 'VERSION', 'portable_launcher.py', 'portable_update.py', 'preview.py', 'reading_questions.py', 'reading_providers.py',
-             'public_literature.py', 'THIRD-PARTY.md', 'README.md', 'README.en.md', 'README.zh-CN.md']
+             'public_literature.py', 'LICENSE', 'THIRD-PARTY.md', 'README.md', 'README.en.md', 'README.zh-CN.md']
     with TemporaryDirectory() as staging, ZipFile(runtime) as source, ZipFile(output, 'x', compression=ZIP_DEFLATED) as bundle:
         web = Path(staging) / 'dist'
         assemble(web)

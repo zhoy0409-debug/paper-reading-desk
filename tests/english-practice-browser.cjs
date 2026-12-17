@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const {chromium} = require('playwright-core');
 
 async function check(base) {
-  const browser = await chromium.launch({channel:'msedge'});
+  const browser = await chromium.launch({channel:process.env.READER_BROWSER_CHANNEL || (process.platform==='win32'?'msedge':'chromium')});
   try {
     const page = await browser.newPage();
     await page.addInitScript(()=>localStorage.setItem('reading-desk.guide.v1','{"read":1,"home":1}'));
