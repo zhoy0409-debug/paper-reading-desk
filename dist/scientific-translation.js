@@ -25,7 +25,9 @@ const terminology=[
   ['conformational hijacking','构象劫持'],['lipoprotein transporter','脂蛋白转运蛋白'],
   ['precision antimicrobial activity','精准抗菌作用'],
   ['attraction','吸引力'],['repulsion','排斥力'],
-  ['distance correlations','距离相关性'],
+  ['distance correlations','距离相关性'],['nearest neighbors recall','最近邻召回率'],['nearest neighbors','最近邻'],['nearest neighbor','最近邻'],
+  ['negative sampling rate','负采样率'],['negative sampling','负采样'],['normalization term','归一化项'],['early exaggeration','早期夸大'],['exaggeration factor','夸大系数'],
+  ['developmental trajectory','发育轨迹'],['perplexity','困惑度'],['affinities','亲和力'],['affinity','亲和力'],['simulated data','仿真数据'],['edge repulsion','边排斥力'],
   ['chemokine signaling networks','趋化因子信号网络'],['skeletal disorders','骨骼疾病'],
   ['chemokine-mediated signaling cascades','趋化因子介导的信号级联'],['chemokine axes','趋化因子轴'],
   ['pharyngeal neuronal','咽部神经元'],['sour taste perception','酸味感知'],['Drosophila melanogaster','黑腹果蝇'],
@@ -80,6 +82,9 @@ function compounds(s,domain){
 }
 const figureRef=/(?:\b(?:fig(?:ure)?s?)\.?\s*|图\s*)(S?\d+[a-z]?(?:\s*[-–]\s*(?:S?\d+)?[a-z])?)(?![a-z\d])/gi;
 const concentration=/(?:\d+(?:\.\d+)?|\.\d+)\s*(?:(?:[fpnumµμk]?g|[fpnumµμ]?mol)\s*\/\s*(?:[mdµμu]?L)|[fpnumµμ]?M)(?![a-zA-Z])/g;
+// A short relation such as "a ≈ 1.6", "a = b = 1" or "m ∈ {5, 500, 2000}" is one unit: its variable must not be read as a word.
+const relation=/(?<![\p{L}\d])(?:[A-Za-zα-ωΑ-Ω][\u1D62-\u1D6A\u2080-\u209C]{0,3}\s*[=≈<>≤≥∈]\s*)+(?:[\[{(][^\]})]{1,40}[\]})]|[−-]?\d+(?:[.,]\d+)*(?:\s\d{3})*|[A-Za-zα-ωΑ-Ω∞](?![\p{L}]))/gu;
+const relations=text=>Array.from(text.matchAll(relation),m=>m[0].replace(/\s+/g,'')).sort().join('|');
 const matches=(s,re,key)=>Array.from(s.matchAll(re),key).sort().join('|');
 const figures=s=>matches(s,figureRef,m=>m[1].toLowerCase().replace(/\s/g,'').replace(/–/g,'-'));
 const tableRef=/(?:\btab(?:le)?s?\.?\s*|表\s*)(S?\d+[a-z]?)(?![a-z\d])/gi;
@@ -116,7 +121,7 @@ function quantitiesAgree(source,target){
 }
 const concentrations=s=>matches(s.replace(/毫克/g,'mg').replace(/微克/g,'μg').replace(/纳克/g,'ng')
   .replace(/毫升/g,'mL').replace(/微升/g,'μL').replace(/升/g,'L'),concentration,m=>m[0].replace(/\s/g,'').replace(/[µu]/g,'μ'));
-const readableProse=s=>s.replace(/\bstructural moieties\b/gi,'structural units');
+const readableProse=s=>s.replace(/\bstructural moieties\b/gi,'structural units').replace(/\biff\b/g,'if and only if');
 function taxon(s){return exactNames.has(s)?exactNames.get(s)+'（'+s+'）':s}
 function subject(s){
   const phenotype=s.match(/^carbapenem-(resistant|susceptible) \(([^()]+)\) and carbapenem-(resistant|susceptible) \(([^()]+)\) clinical isolates of ([A-Z][a-z]*\.? [a-z]+)$/);
@@ -338,6 +343,45 @@ function treatmentCaption(sentence,field){
   if(stats)result+='（n = '+stats[1]+'，'+stats[2]+'P '+stats[3]+' '+stats[4]+'，ns 表示差异无统计学意义）';
   return result+'。';
 }
+// A figure title is a noun phrase, and its Chinese word order follows from the English pattern.
+// Translate each part on its own and compose them, so that no part is dropped or misplaced.
+async function titlePhrase(sentence,translate,field){
+  const s=sentence.replace(/[.]$/,'').trim();
+  // "The same as in (c), but with ϵ = 1": the changed setting is copied as printed.
+  const same=s.match(/^(?:the )?same as (?:in )?(\([a-z]\)),? but with ([^\p{L}]*\p{L}?[^\p{L}]*)$/iu);
+  if(same)return '与 '+same[1]+' 相同，但 '+same[2].trim();
+  if(s.length>120||/[,;:?!]|\.\s/.test(s)||/\b(?:is|are|was|were|be|been|we|our|has|have|had|can|may|shows?|showed|shown|used|using|that|which)\b/i.test(s))return;
+  const named=text=>text.split(/\s+/).every(word=>identifier(word)||/^\p{Lu}\p{Ll}+[-–]\p{Lu}\p{Ll}+$/u.test(word));
+  const identifier=word=>!/[a-z]{3}/.test(word)||/[a-z][A-Z]|\d/.test(word)||/^(?:t-SNE|kNN|RNA-seq|mRNA)$/.test(word);
+  const phrase=async text=>{
+    text=text.trim().replace(/^(?:the|an?)\s+(?=\p{L}{2})/iu,'');
+    const exact=terminology.find(([en])=>en.toLowerCase()===text.replace(/[‐‑–—]/g,'-').toLowerCase());
+    if(exact)return exact[1];
+    return text.split(/\s+/).every(identifier)?text:mapChinese(text,translate,{field});
+  };
+  const reject=()=>{throw validation('target','Not a title pattern')};
+  const patterns=[
+    [/^(.+?) as a function of (.+)$/i,async m=>(await phrase(m[1]))+'随'+(await phrase(m[2]))+'的变化'],
+    [/^(?:the )?(?:effects?|impact|influence) of (.+?) on (.+)$/i,async m=>(await phrase(m[1]))+'对'+(await phrase(m[2]))+'的影响'],
+    [/^(?:the )?(?:effects?|impact|influence) of (.+?) in (.+)$/i,async m=>(await phrase(m[2]))+'中'+(await phrase(m[1]))+'的影响'],
+    [/^(?:the )?roles? of (.+?) in (.+)$/i,async m=>(await phrase(m[1]))+'在'+(await phrase(m[2]))+'中的作用'],
+    // "Same as in (c) but with ϵ = 1": the changed setting is copied as printed.
+    [/^comparison of (.+?) (?:and|with|versus|vs\.?) (.+)$/i,async m=>(await phrase(m[1]))+'与'+(await phrase(m[2]))+'的比较'],
+    [/^(.+?) (?:for|of) (?:the )?(.+? data(?: ?sets?)?)$/i,async m=>(await phrase(m[2]))+'的'+(await phrase(m[1]))],
+    [/^(estimating|quantifying|measuring) (?:the )?(.+?) in (.+)$/i,async m=>({estimating:'估计',quantifying:'定量',measuring:'测量'})[m[1].toLowerCase()]+(await phrase(m[3]))+'中的'+(await phrase(m[2]))],
+    [/^((?:[A-Z][\w–-]*\s+)*[A-Z][\w–-]*) without (.+)$/,async m=>named(m[1])?'不使用'+(await phrase(m[2]))+'的 '+m[1]:reject()],
+    [/^((?:[A-Z][\w–-]*\s+)*[A-Z][\w–-]*) with (.+)$/,async m=>named(m[1])&&!/[=≈<>∈]/.test(m[2])?'带有'+(await phrase(m[2]))+'的 '+m[1]:reject()],
+    [/^(.+?) (emulating|mimicking|resembling) (.+)$/i,async m=>({emulating:'模拟',mimicking:'模仿',resembling:'类似'})[m[2].toLowerCase()]+(await phrase(m[3]))+'的'+(await phrase(m[1]))]
+  ];
+  for(const [pattern,compose] of patterns){
+    const match=s.match(pattern);
+    if(!match)continue;
+    try{return await compose(match)}
+    catch(error){if(error.stage!=='validation')throw error;return}
+  }
+}
+// Chinese typography separates Han characters from Latin letters, Greek symbols and digits.
+const spaceScripts=text=>text.replace(/([㐀-鿿])([A-Za-z0-9α-ωΑ-Ω])/g,'$1 $2').replace(/([A-Za-z0-9α-ωΑ-Ω%])([㐀-鿿])/g,'$1 $2');
 export async function translatePassage(original,from,translate,{field='auto'}={}){
   if(from!=='en')return {text:modelText(await translate(original,from)),warnings:[]};
   field=resolveField(field,original);
@@ -359,6 +403,8 @@ export async function translatePassage(original,from,translate,{field='auto'}={}
       throw error;
     });
     if(accepts(aim)){lines.push(aim);continue}
+    const titled=await titlePhrase(s,translate,field);
+    if(accepts(titled)){lines.push(titled);continue}
     const inTitle=normalized.match(/^(.+?) in (.+?)$/);
     if(inTitle){
       const terms=inTitle.slice(1).map(part=>terminology.find(([en])=>en.toLowerCase()===part)?.[1]);
@@ -391,6 +437,7 @@ export async function translatePassage(original,from,translate,{field='auto'}={}
     if(/\bTimer probe\b/.test(body))result=result.replace(/定时器探针/g,'Timer 探针');
     if(/\bneurorepair\b/i.test(body)&&/\bstroke\b/i.test(body))result=result.replace(/中风/g,'卒中').replace(/指示(?=(?:神经|细胞))/g,'引导');
     if(/\b(?:t-SNE|UMAP|neighbor embeddings?)\b/i.test(body)&&/\bspectrum\b/i.test(body))result=result.replace(/(?:光谱|频谱)/g,'变化谱');
+    if(/\b(?:the|this) manuscript\b/i.test(body))result=result.replace(/(?:本|该|这份)?手稿/g,'本文');
     if(/\blog[- ]posterior\b/i.test(body))result=result.replace(/日志后部|对数后部/g,'对数后验');
     if(/\b(?:imaging|image[- ]based|analysis|processing|data) pipeline\b/i.test(body))result=result.replace(/管道/g,'分析流程');
     // Translators often spell out standard abbreviations. Keep the original token searchable as well.
@@ -406,11 +453,23 @@ export async function translatePassage(original,from,translate,{field='auto'}={}
       result=result.replace(/(?:促成|导致)了([^。！？]{2,150})的发病机制/g,'参与$1的发病过程');
     if(/\bintegrating\b.+\bwith the processes of\b/i.test(body))
       result=result.replace(/将([^。！？]{2,100}?)与([^。！？]{2,70}?)的过程相结合/g,'将$1与$2联系起来');
+    // Restore a hyphenated name that the translator spaced apart, such as "t- SNE".
+    for(const name of new Set(body.match(/\b[A-Za-z]{1,4}-[A-Z][A-Za-z\d]+\b/g)||[])){
+      const [head,tail]=name.split('-');
+      result=result.replace(new RegExp('(?<![A-Za-z])'+head+'\\s*-\\s*'+tail+'(?![A-Za-z])','gi'),name);
+    }
+    // The translator may capitalise a variable such as "point i". Restore the printed letter.
+    for(const letter of new Set(body.match(/(?<![\p{L}\d'’.-])[b-z](?![\p{L}\d'’-])/gu)||[])){
+      const upper=letter.toUpperCase(),alone=c=>new RegExp('(?<![A-Za-z\\d])'+c+'(?![A-Za-z\\d])','g');
+      if(!alone(upper).test(body)&&!alone(letter).test(result))result=result.replace(alone(upper),letter);
+    }
+    if(/\biff\b/.test(body))result=result.replace(/(?:如果并且只(?:有|如果)|当且仅如果|如果且仅如果|如果且只有|若且唯若)(?:当)?/g,'当且仅当');
+    const symbols=text=>(text.match(/\uFFFD|[A-Za-zα-ω][\u1D62-\u1D6A\u2080-\u209C]+/g)||[]).sort().join('|');
     const missingSide=['left','right'].some((side,i)=>new RegExp('\\('+side+'\\)','i').test(body)&&!result.includes(i?'右':'左'));
     const lostIdentifier=Array.from(body.matchAll(/\b[a-z]{1,4}\d+[a-z]?\b/g),m=>m[0])
       .some(id=>!new RegExp('(?<![A-Za-z0-9_])'+id+'(?![A-Za-z0-9_])').test(result));
     const panelRefs=s=>Array.from(s.matchAll(/\(([a-z])\)|[（(]([a-z])[)）]|(?:图|小图)\s*([a-z])\b/gi),m=>(m[1]||m[2]||m[3]).toLowerCase()).sort().join(',');
-    const facts=missingSide||lostIdentifier||!quantitiesAgree(body,result)||figures(body)!==figures(result)||tables(body)!==tables(result)||concentrations(body)!==concentrations(result)||
+    const facts=missingSide||lostIdentifier||symbols(body)!==symbols(result)||relations(body)!==relations(result)||(/\biff\b/.test(body)&&!result.includes('当且仅当'))||!quantitiesAgree(body,result)||figures(body)!==figures(result)||tables(body)!==tables(result)||concentrations(body)!==concentrations(result)||
       keys.some(k=>!result.includes(k)&&!matched.some(m=>m.original===k&&result.includes(m.value)))||
       panelRefs(body)!==panelRefs(result)||(/\b(?:not|no|without)\b/i.test(body)&&!/[无不未没非]/.test(result));
     const missingTerm=matched.some(m=>!result.includes(m.value))||terms.some(([en,zh])=>!result.toLowerCase().includes(en.toLowerCase())&&!result.includes(zh))||
@@ -432,7 +491,7 @@ export async function mapChinese(source,translate,{keepLatinNames=false,field='a
   const names=new Map(terminology.map(([en,zh])=>[en.toLowerCase(),zh]));
   names.set('(left)','（左图）');names.set('(right)','（右图）');
   const escaped=[...names.keys()].sort((a,b)=>b.length-a.length).map(s=>s.replace(/[\-\/\\^$*+?.()|[\]{}]/g,'\\$&'));
-  const technical=/\((?:left|right)\)|\b[A-Z]\.\s+[a-z]{3,}\b|\b(?:q(?:RT-)?PCR|mRNA|[A-Z]\d+[\w-]*)\b|\([A-Za-z]\)|\b[A-Z][a-z]+[A-Z][\w-]*\b|\b[A-Z]{2,}[\w/-]*\b|(?:[<>≤≥−-]\s*)?\d+(?:[.]\d+)?(?:[%²³])?/g;
+  const technical=/\uFFFD|[A-Za-zα-ω][\u1D62-\u1D6A\u2080-\u209C]+|\((?:left|right)\)|\b[A-Z]\.\s+[a-z]{3,}\b|\b(?:q(?:RT-)?PCR|mRNA|[A-Z]\d+[\w-]*)\b|\([A-Za-z]\)|\b[A-Z][a-z]+[A-Z][\w-]*\b|\b[A-Z]{2,}[\w/-]*\b|(?:[<>≤≥−-]\s*)?\d+(?:[.]\d+)?(?:[%²³])?/g;
   const pattern=escaped.map(v=>v.replace(/[a-z]/gi,c=>'['+c.toUpperCase()+c.toLowerCase()+']')).join('|');
   const anchors=new RegExp(pattern+'|'+technical.source,'g');
   function spans(s){
@@ -444,7 +503,9 @@ export async function mapChinese(source,translate,{keepLatinNames=false,field='a
     const protectedSpans=[...domain,...compounds(s,domain),
       ...Array.from(s.matchAll(figureRef),m=>({index:m.index,original:m[0],value:'图 '+m[1]})),
       ...Array.from(s.matchAll(tableRef),m=>({index:m.index,original:m[0],value:'表 '+m[1]})),
-      ...Array.from(s.matchAll(concentration),m=>({index:m.index,original:m[0],value:m[0]})),...identifiers];
+      ...Array.from(s.matchAll(concentration),m=>({index:m.index,original:m[0],value:m[0]})),
+      ...Array.from(s.matchAll(relation),m=>({index:m.index,original:m[0],value:m[0]})),
+      ...Array.from(s.matchAll(/\biff\b/g),m=>({index:m.index,original:m[0],value:'当且仅当'})),...identifiers];
     const result=[];
     for(const match of protectedSpans.sort((a,b)=>a.index-b.index||b.original.length-a.original.length)){
       const last=result.at(-1);
@@ -506,7 +567,7 @@ export async function mapChinese(source,translate,{keepLatinNames=false,field='a
       localized=localized.replaceAll(name,zh);
     }
     if(/\bOMVs\b/.test(s)&&/\b(?:outer membrane vesicles|bacteri\w*|(?:A\.|Acinetobacter) baumannii|(?:E\.|Escherichia) coli)\b/i.test(s)&&!localized.includes('外膜囊泡'))localized=localized.replace(/\bOMVs\b/g,'外膜囊泡（OMVs）');
-    parts.push(localized.replace(/(?<=[\u3400-\u9fff]),\s*|\s+,\s*|,\s+(?=[A-Z\u3400-\u9fff])/g,'，')
+    parts.push(spaceScripts(localized).replace(/,(?=\s*[\u3400-\u9fff])/g,'，').replace(/(?<=[\u3400-\u9fff])\s*:\s*|(?<=[A-Za-z]):(?=[\u3400-\u9fff])/g,'：').replace(/(?<=[\u3400-\u9fff]),\s*|\s+,\s*|,\s+(?=[A-Z\u3400-\u9fff])/g,'，')
       .replace(/\s+([，。、；：）])/g,'$1').replace(/([（，、])\s+/g,'$1')
       .replace(/(?<=[\u3400-\u9fff])\s*[-–]\s*(?=[\u3400-\u9fff])/g,'–')
       .replace(/\(\s*(图\s*S?\d+[a-z]?)\s*\)/gi,'（$1）')

@@ -767,6 +767,7 @@
       const ns='http://www.w3.org/2000/svg';
       const strokes=document.createElementNS(ns,'svg');strokes.classList.add('rq-strokes');
       strokes.setAttribute('viewBox','0 0 1000 1000');strokes.setAttribute('preserveAspectRatio','none');layer.append(strokes);
+      let kept=null;
       for(const {entry,x,y,w,h,row,trace,values,color,verified} of ordered){
         const hintEn=entry[1];
         const b=trace?document.createElementNS(ns,'polyline'):el('button','rq-hit');
@@ -784,7 +785,12 @@
         }
         const titleZh=entry[0];
         const name=ReaderLanguage.choose(titleZh,hintEn);b.dataset.nameZh=titleZh;b.dataset.nameEn=hintEn;b.setAttribute('title',name);b.setAttribute('aria-label',name);b.setAttribute('aria-pressed','false');
-        if(selected&&selected.name===name&&selected.left===b.style.left&&selected.top===b.style.top){activeHit=b;b.setAttribute('aria-pressed','true');requestAnimationFrame(drawWire)}
+        if(selected&&selected.name===name){
+          // The full-resolution page refines the boxes drawn from the quick preview, so the same label moves slightly.
+          const same=selected.left===b.style.left&&selected.top===b.style.top;
+          const shift=same?0:Math.hypot(parseFloat(selected.left)-parseFloat(b.style.left),parseFloat(selected.top)-parseFloat(b.style.top));
+          if(shift<6&&(!kept||shift<kept.shift))kept={b,shift};
+        }
         b.onclick=e=>{
           e.stopPropagation();const rect=canvas.getBoundingClientRect();
           if(trace && values && FigureElements.reference(part?.raw.reading?.sources?.find(s=>s.kind==='小图图注')?.text)){
@@ -807,6 +813,7 @@
           menuList.append(jump);
         }
       }
+      if(kept){activeHit=kept.b;kept.b.setAttribute('aria-pressed','true');requestAnimationFrame(drawWire)}
     }
     function insideImage(box){
       return box && box.width>.001 && box.height>.001 && box.x>=-.001 && box.y>=-.001 &&
@@ -894,6 +901,7 @@
           const quick=items=>{
             if(current!==epoch)return;
             const ready=[];
+            items=FigureElements.labels(items,f.caption);
             for(const item of items.slice(0,90)){
               const w=FigureElements.printedLabel(item,panelCaption);
               const entry=w.chart?CartesianPanels.explanation(w,f.page):FigureElements.explain(w,{caption:f.caption,reading:p.raw.reading,page:f.page,captionPage:capPage,sources,words:items,lookupTerm})||

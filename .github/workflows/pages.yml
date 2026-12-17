@@ -5,41 +5,9 @@ on:
     paths:
       - 'dist/**'
       - 'VERSION'
-      - 'scripts/web_assets.py'
-      - 'tests/figure-explanation-entry-browser.cjs'
-      - 'tests/review-reader-browser.cjs'
-      - 'tests/reading-map-data.cjs'
-      - 'tests/map-language.mjs'
-      - 'tests/scientific-translation.mjs'
-      - 'tests/selection-engine-browser.cjs'
-      - 'tests/fixtures/translation-selection.pdf'
-      - 'tests/caption-flow.cjs'
-      - 'tests/subject-glossary-browser.cjs'
-      - 'tests/translation-transfer.mjs'
-      - 'tests/portable-update-browser.cjs'
-      - 'portable_update.py'
-      - 'preview.py'
-      - 'tests/portable-entry-cache.py'
-      - 'tests/portable-update-test.py'
-      - 'tests/paper-map-browser.cjs'
-      - 'tests/research-trail.cjs'
-      - 'tests/research-trail-browser.cjs'
-      - 'tests/tour-media.py'
-      - 'tests/fixtures/tour-scenes.json'
-      - 'scripts/record-walkthrough.cjs'
-      - 'tests/obsidian-browser.cjs'
-      - 'tests/cross-page-reader-browser.cjs'
-      - 'tests/pdf-reading-order-browser.cjs'
-      - 'tests/paper-outline.cjs'
-      - 'tests/paper-citations.cjs'
-      - 'tests/journal-layout-browser.cjs'
-      - 'tests/public-search.cjs'
-      - 'tests/personal-api-browser.cjs'
-      - 'tests/serve-https.py'
-      - 'tests/panel-evidence.cjs'
-      - 'tests/figure-elements.cjs'
-      - 'tests/raster-legend-browser.cjs'
-      - 'tests/fixtures/*legend.pdf'
+      - 'scripts/**'
+      - 'tests/**'
+      - '*.py'
       - 'docs/film/**'
       - '.github/workflows/pages.yml'
   pull_request:
@@ -93,6 +61,9 @@ jobs:
           node tests/reading-map-data.cjs
           node tests/map-language.mjs
           node tests/caption-flow.cjs
+          node tests/side-caption.cjs
+          node tests/study-design.cjs
+          node tests/reading-line-notes.cjs
           node tests/scientific-translation.mjs
           node tests/translation-transfer.mjs
           node tests/selection-engine-browser.cjs http://127.0.0.1:8174/read/
@@ -105,8 +76,13 @@ jobs:
           node tests/research-trail.cjs
           node tests/research-trail-browser.cjs http://127.0.0.1:8174/read/
           node tests/subject-glossary-browser.cjs http://127.0.0.1:8174/read/
+          node tests/english-practice-browser.cjs http://127.0.0.1:8174/read/
+          node tests/showcase-frame-browser.cjs http://127.0.0.1:8174/read/
+          node tests/sample-captions-browser.cjs http://127.0.0.1:8174/read/
           python3 tests/portable-update-test.py
           python3 tests/portable-entry-cache.py
+          python3 tests/provider-test.py
+          python3 tests/session-test.py
           node tests/portable-update-browser.cjs http://127.0.0.1:8174/read/
           node tests/panel-evidence.cjs
           node tests/figure-elements.cjs

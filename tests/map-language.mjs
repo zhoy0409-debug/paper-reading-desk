@@ -16,6 +16,30 @@ const output=await mapChinese(sentence,async text=>{
 });
 assert.match(output,/强度增加了/);assert.match(output,/25%/);assert.match(output,/ROI/);assert.doesNotMatch(output,/52/);
 await assert.rejects(mapChinese('A comparison of two methods.',async value=>value));
+// Figure titles follow fixed patterns. Each part is translated on its own and composed in Chinese order.
+const parts={'MNIST data':'MNIST 数据','affinities':'亲和力','UMAP embeddings':'UMAP 嵌入','effective repulsion':'有效排斥力','single-cell RNA-seq developmental data':'单细胞 RNA-seq 发育数据'};
+const partwise=async text=>{if(!(text in parts))throw Error('Unexpected whole-title request: '+text);return parts[text]};
+assert.equal(await mapChinese('Attraction-repulsion spectrum for the MNIST data',partwise),'MNIST 数据的吸引力与排斥力谱');
+assert.equal(await mapChinese('The role of affinities in t-SNE',partwise),'亲和力在 t-SNE 中的作用');
+assert.equal(await mapChinese('The effect of edge repulsion in ForceAtlas2',partwise),'ForceAtlas2 中边排斥力的影响');
+assert.equal(await mapChinese('The effect of negative sampling rate on UMAP embeddings',partwise),'负采样率对 UMAP 嵌入的影响');
+assert.equal(await mapChinese('Nearest neighbors recall as a function of ρ',partwise),'最近邻召回率随 ρ 的变化');
+assert.equal(await mapChinese('Barnes–Hut UMAP without negative sampling',partwise),'不使用负采样的 Barnes–Hut UMAP');
+assert.equal(await mapChinese('Estimating the effective repulsion in UMAP',partwise),'估计 UMAP 中的有效排斥力');
+assert.equal(await mapChinese('Neighbor embeddings of the single-cell RNA-seq developmental data',partwise),'单细胞 RNA-seq 发育数据的邻域嵌入');
+parts['various simplifications']='各种简化';
+assert.equal(await mapChinese('UMAP with various simplifications',partwise),'带有各种简化的 UMAP');
+assert.equal(await mapChinese('Simulated data emulating a developmental trajectory',partwise),'模拟发育轨迹的仿真数据');
+// A variable named a is not an article, and a relation stays one unit when the translator drops part of it.
+const relationSource='Default UMAP with a ≈ 1.6 and b ≈ 0.9 and LE initialization';
+const pieces={'Default':'默认','with':'，其中','and':'和','initialization':'初始化'};
+const lossy=async text=>text===relationSource?'默认 UMAP 为 ≈ 1.6 和 b ≈ 0.9 和 LE 初始化':pieces[text.trim()]??(()=>{throw Error('Unexpected fragment: '+text)})();
+const kept=await mapChinese(relationSource,lossy);
+assert.match(kept,/a ≈ 1\.6/);assert.match(kept,/b ≈ 0\.9/);
+assert.match(await mapChinese('The value is positive iff point i is a neighbor of point j.',async()=>'当点 I 是点 j 的邻居时，如果并且只如果该值为正。'),/当且仅当.*点 i |点 i .*当且仅当/);
+assert.equal(await mapChinese('The same as in (c), but with \uFFFD = 1',async()=>'与 (c) 相同，但与 = 1 相同'),'与 (c) 相同，但 \uFFFD = 1');
+// A sentence with a verb is not a title pattern, and Han text is spaced from Latin names.
+assert.equal(await mapChinese('The role of ILC2s in recovery is unknown.',async()=>'ILC2s在恢复中的作用尚不清楚。'),'ILC2s 在恢复中的作用尚不清楚。');
 console.log('PASS Chinese map text, preserved quantities and identifiers, untranslated prose rejected');
 
 const collapsed=async()=>'比较了骨质疏松症和骨质疏松症。';

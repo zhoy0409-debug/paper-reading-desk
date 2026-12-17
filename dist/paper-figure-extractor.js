@@ -125,16 +125,20 @@ function captionRun(line,words,rightEdge=Infinity){
  const band=words.filter(w=>w.x0>=line.x0-1&&w.x0<rightEdge&&(Math.abs(w.base-line.base)<1||raised(w)));
  if(!justified&&!band.some(raised))return line.captionText||line.text;
  band.sort((a,b)=>a.x0-b.x0);
- let right=line.x0,text='',hasScript=false;
+ let right=line.x0,text='',hasScript=false,lastBelow=false;
  for(const word of band){
   const gap=word.x0-right;
   if(gap>line.size*(justified?2.5:1.2))break;
-  if(text&&gap>line.size*.09&&!/^\s/.test(word.text)&&!/\s$/.test(text))text+=' ';
   const below=raised(word)&&word.base-line.base>line.size*.12;
+  // Adjacent subscripts such as the i and j of p_ij belong to one symbol.
+  if(text&&gap>line.size*.09&&!(below&&lastBelow&&gap<line.size*.4)&&!/^\s/.test(word.text)&&!/\s$/.test(text))text+=' ';
   const sub='₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ';
   const plain='0123456789+-=()aehijklmnoprstuvx';
-  text+=below?Array.from(word.text,c=>sub[plain.indexOf(c)]||c).join(''):word.text;
-  right=Math.max(right,word.x1);hasScript||=raised(word);
+  // A two-letter index such as the ij of p_ij can reach the text layer as "i j" although no space is printed.
+  const letters=word.text.replace(/\s/g,'').length;
+  const index=below&&/^\p{L}(?: \p{L}){1,2}$/u.test(word.text)&&word.x1-word.x0<word.size*letters*.45?word.text.replace(/ /g,''):word.text;
+  text+=below?Array.from(index,c=>sub[plain.indexOf(c)]||c).join(''):word.text;
+  right=Math.max(right,word.x1);hasScript||=raised(word);lastBelow=below;
  }
  return (justified||hasScript)&&right>=line.x1-1?norm(text):line.captionText||line.text;
 }
@@ -191,6 +195,16 @@ function captions(lines,p,words,headingStyles,inLegendSection=false){
    const onRow=lines.filter(t=>t!==line&&Math.abs(t.base-line.base)<line.size*.22&&t.x0>=line.x1&&t.x0-line.x1<line.size*4&&
     close(t.size,line.size,line.size*.2)&&!capHead(t.text));
    if(onRow.length===1){chunks[0]+=' '+onRow[0].text;firstExtent={...line,x1:onRow[0].x1,text:chunks[0]}}
+  }
+  // Justified captions can stretch the space after the title sentence beyond the distance at which
+  // runs are joined. Continue on the same baseline only while the caption line below spans that
+  // position, so text in a neighbouring column is never attached.
+  for(let joined=0;joined<4;joined++){
+   const tail=lines.filter(t=>t!==line&&Math.abs(t.base-line.base)<line.size*.22&&t.x0>=firstExtent.x1&&t.x0-firstExtent.x1<line.size*2.5&&
+    close(t.size,line.size,line.size*.2)&&!capHead(t.text));
+   if(tail.length!==1||!lines.some(x=>x.base>line.base+2&&x.base-line.base<=line.size*1.7&&close(x.size,line.size,line.size*.2)&&
+     x.x0<tail[0].x0-line.size&&x.x1>tail[0].x0+line.size))break;
+   chunks[0]+=' '+tail[0].text;firstExtent={...firstExtent,x1:tail[0].x1,text:chunks[0]};
   }
   const body=detached.get(line);
   if(body)chunks.push(body.captionText||body.text);
@@ -657,7 +671,7 @@ async function scan(file,options={}){
   const hubblePassages=[], marksByFigure=new Map(),headingStyles=new Set(),fontClips=new Map();
   let scannedPages=0, usedDrawings=0,unclaimed=null,captionTail=null,lastYield=performance.now();
   let legendStart=0;
-  const endPlates=[],wordForms=new Set();
+  const endPlates=[],wordForms=new Map();
   const captionKey=cap=>cap.matchKey+'\n'+cap.caption.toLowerCase();
   for(let pg=1;pg<=Math.min(pageCap,pdf.numPages)&&figures.length<MAX_FIGURES;pg++){
    check();scannedPages=pg;let page,here=[];
@@ -667,7 +681,7 @@ async function scan(file,options={}){
     const viewport=page.getViewport({scale:1});
     const text=await source.text(page);check();
     for(const item of text.items){
-     if(typeof item.str==='string')for(const word of item.str.match(/[a-z][a-z0-9-]{2,}/gi)||[])wordForms.add(word.toLowerCase());
+     if(typeof item.str==='string')for(const word of item.str.match(/[a-z][a-z0-9-]{2,}/gi)||[])wordForms.set(word.toLowerCase(),(wordForms.get(word.toLowerCase())||0)+1);
     }
     if(!text.items.some(x=>typeof x.str==='string'&&x.str.trim()))noTextPages.push(pg);
     let words=positions(text,viewport,true),lines=positions(text,viewport);
@@ -1014,9 +1028,11 @@ async function scan(file,options={}){
    }
   }
   function joinLineHyphens(text){
-   return text?.replace(/([A-Za-z0-9]+)-\s+([A-Za-z]{2,})/g,(_,a,b)=>{
+   return text?.replace(/([A-Za-z0-9]+)-\s*([A-Za-z]{2,}[A-Za-z0-9]*)/g,(_,a,b)=>{
     const joined=a+b,compound=a+'-'+b;
-    return wordForms.has(joined.toLowerCase())&&!wordForms.has(compound.toLowerCase())?joined:compound;
+    // The text layer may already hold the broken word as one run, so compare how often each spelling is printed.
+    const whole=wordForms.get(joined.toLowerCase())||0,hyphenated=wordForms.get(compound.toLowerCase())||0;
+    return whole>hyphenated?joined:compound;
    });
   }
   for(const figure of figures){

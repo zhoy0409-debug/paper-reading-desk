@@ -22,8 +22,9 @@
     const joined = words.map(w => {
       if (w.rotate || !/^exaggeration factor\s*\($/i.test(w.text.trim())) return w;
       const close = words.filter(v => v.text.trim()===')' && !v.rotate && v.x0>=w.x1-.002 && v.x0-w.x1<.06 && Math.abs(v.y0-w.y0)<(w.y1-w.y0)*.25);
-      if (close.length!==1) return w;
-      tail.add(close[0]);
+      // The same glyph can arrive twice, once from the text layer and once from recognition.
+      if (!close.length || close.some(v => Math.abs(v.x0-close[0].x0)>.006 || Math.abs(v.y0-close[0].y0)>.006)) return w;
+      for (const v of close) tail.add(v);
       const symbol = /\bexaggeration\s+(?:values?|factors?|parameters?)\s*[(=]?\s*ρ/i.test(caption);
       return {...w, text:symbol?'Exaggeration factor (ρ)':'Exaggeration factor', x1:close[0].x1};
     });

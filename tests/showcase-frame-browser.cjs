@@ -16,7 +16,11 @@ async function check(page, url) {
     await axis.click();
     const note = page.locator('.rq-callout:visible');
     assert.match(await note.innerText(),/Exaggeration factor \(ρ\)/i);
-    await checkWordFrame(axis,false);
+    // The first hit boxes come from the quick preview. Measure once the full-resolution page has replaced them.
+    for(let attempt=0;;attempt++){
+      try{await checkWordFrame(axis,false);break}
+      catch(error){if(attempt>=30)throw error;await page.waitForTimeout(500)}
+    }
     const offset = await axis.evaluate(label=>{
       const wire = document.querySelector('.rq-wire path');
       const start = wire.getPointAtLength(0).matrixTransform(wire.getScreenCTM());
@@ -37,7 +41,7 @@ async function check(page, url) {
   await inspect();
 }
 (async()=>{
-  const browser = await chromium.launch({channel:'msedge'});
+  const browser = await chromium.launch({channel:process.env.READER_BROWSER_CHANNEL || (process.platform==='win32'?'msedge':'chromium')});
   try {
     const page = await browser.newPage({viewport:{width:1512,height:1120}});
     await check(page,process.argv[2]);

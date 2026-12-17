@@ -5,6 +5,8 @@ const c1='Figure 2: The role of affinities in t-SNE. MNIST data set. (a) Default
 assert.equal(get(c1,'a'),'Default t-SNE, Gaussian affinities, perplexity 30');
 assert.equal(get(c1,'b'),'t-SNE with binary kNN affinities: all nonzero pij are the same');
 assert.equal(O.title(c1,'Figure 2'),'The role of affinities in t-SNE');
+assert.equal(O.title('Figure 11: Barnes–Hut UMAP without negative sampling. (a–c) Embeddings with γ ∈ {0.0001, 0.01, 1}. (d–e) Embeddings with gamma values.','Figure 11'),'Barnes–Hut UMAP without negative sampling');
+assert.equal(O.title('Fig. 3. Growth under stress (A and B) Cells were imaged. (C) Counts.','Fig. 3'),'Growth under stress');
 const c2='Figure 5: Simulated data. Panels (b–f) used a shared random initialization. Panels (b–d) did not.';
 assert.equal(get(c2,'a'),undefined,'no description is invented');
 assert.equal(get(c2,'b'),undefined,'a fragment of "Panels (b–f) used…" is not a description');

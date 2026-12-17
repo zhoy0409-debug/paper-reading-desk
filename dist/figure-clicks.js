@@ -160,7 +160,7 @@
       }
       function entries(words){
         const byPanel=new Map(),found=[];
-        for(const w of words){
+        for(const w of FigureElements.labels(words,f.caption)){
           const panel=panelAt(w);
           if(!byPanel.has(panel))byPanel.set(panel,[]);
           byPanel.get(panel).push(w);

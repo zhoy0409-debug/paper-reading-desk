@@ -32,6 +32,17 @@ const captionTitle=(caption,label)=>{
  const first=stop&&stop.index>18?tail.slice(0,stop.index):tail;
  return (first===tail?tail:tail.slice(0,stop.index+1))||label;
 };
+// A title set in its own typeface can wrap. When the printed run stops at a hyphen, a function word
+// or in the middle of a word group, the caption's opening sentence holds the complete title.
+const printedHeading=(printed,caption,label)=>{
+ if(!printed)return '';
+ const title=captionTitle(printed,label),whole=captionTitle(caption,label);
+ const stem=title.replace(/[-‐‑]$/,'');
+ const cut=whole.length>title.length&&whole.startsWith(stem)&&(stem!==title||
+  /\b(?:a|an|the|of|in|on|at|as|by|for|to|from|with|without|and|or|between|among|during|after|before|under|over|versus|vs\.?|via|per|into|across)$/i.test(title)||
+  /^[\s]*[\p{Ll}\d]/u.test(whole.slice(stem.length)));
+ return cut?whole:title;
+};
 const doiValue=s=>clean(s).match(/\b10\.\d{4,9}\/[a-z0-9._;()/:+-]+/i)?.[0]?.replace(/[.;:,]+$/,'').replace(/\)+$/,'');
 function safeDoi(value){return value?'https://doi.org/'+value.split('/').map(encodeURIComponent).join('/') : undefined;}
 function arxivID(text,allowCoRR=false){
@@ -144,7 +155,7 @@ function modelFor(item,found){
   const mainLink=precise?exchange+suffix:undefined;
   const splitHeading=panels.length===2&&panels.every(p=>/^(?:left|right)$/.test(p.id)&&!p.title.startsWith('分图 '))?
     panels.map(p=>p.title).join(' / '):'';
-  const figure={...f,review:genre,animalCohorts,id:f.id,label,editorGuide:Boolean(precise),evidenceStep:precise?evidenceSteps[n]:null,title:precise?.title||(f.printedTitle&&captionTitle(f.printedTitle,label))||splitHeading||captionTitle(caption,label),caption, page, panels,
+  const figure={...f,review:genre,animalCohorts,id:f.id,label,editorGuide:Boolean(precise),evidenceStep:precise?evidenceSteps[n]:null,title:precise?.title||printedHeading(f.printedTitle,caption,label)||splitHeading||captionTitle(caption,label),caption, page, panels,
     summary:precise?.summary||'已从你上传的 PDF 定位到这张图及图注。请沿原图核对实际比较对象。',
     boundary:precise ? precise.boundary : '这一步定位原图和原文，不自动把图注解释成科学结论。',
     references:[...refs,...knowledge],source:{label:'PDF 图注',location:trace.location,page:captionPage,href:mainLink}};
