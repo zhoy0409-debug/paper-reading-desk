@@ -77,6 +77,8 @@ jobs:
           node tests/research-trail-browser.cjs http://127.0.0.1:8174/read/
           node tests/subject-glossary-browser.cjs http://127.0.0.1:8174/read/
           node tests/english-practice-browser.cjs http://127.0.0.1:8174/read/
+          node tests/showcase-frame-browser.cjs http://127.0.0.1:8174/read/
+          node tests/sample-captions-browser.cjs http://127.0.0.1:8174/read/
           python3 tests/portable-update-test.py
           python3 tests/portable-entry-cache.py
           python3 tests/provider-test.py

@@ -143,7 +143,8 @@
   // The caption's opening sentence names the figure.
   function title(caption,label){
     let s=clean(caption).replace(new RegExp('^'+String(label||'').replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\s*[.:|]?\\s*','i'),'').replace(/^(?:Fig(?:ure)?\.?\s*S?\d+)\s*[.:|]?\s*/i,'');
-    s=s.split(/\s*\(a\)\s|\s+a,\s+(?=\p{Lu})/u)[0];
+    // The title ends where the first panel begins: (a), (A), (a–c), (a, b) or "a,".
+    s=s.split(/\s*\([aA](?:\s*(?:and|[-–—,&])\s*[A-Za-z])*\)\s|\s+a,\s+(?=\p{Lu})/u)[0];
     return clean(s.match(/^.*?[.!?](?=\s+\p{Lu}|\s*$)/u)?.[0]||s).replace(/[.]$/,'').slice(0,160);
   }
   // Drop the throat-clearing before a claim so the translation starts at the point.
