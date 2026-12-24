@@ -540,13 +540,23 @@ body:has(.pl-figure-host) #literaturePane{max-width:1430px}
   action(navs,'查看原文索引',()=>sourceMode(item));
   const host=add(reader,'div',undefined,'pl-figure-host');
   const progress=add(host,'div',undefined,'pl-figure-loading');
-  addUI(progress,'h3','正在定位论文原图');
-  addUI(progress,'p','从主文里找图注和原页。附件可以稍后再加。','muted');
+  PaperUI.set(add(progress,'h3'),'正在匹配原图和图注','Matching figures to captions');
+  PaperUI.set(add(progress,'p',undefined,'muted'),'可以先看原文。图件就绪后，这里会自动打开读图工作台。','Read the PDF while the figure view loads. It will open here automatically.');
   const activity=add(progress,'progress');activity.setAttribute('aria-label',ReaderLanguage.choose('图目录进度','Figure indexing progress'));
   const count=add(progress,'small');
-  item.onFigureProgress=({page,total,figures})=>{
+  const quick=add(progress,'div',undefined,'pl-quick-source');
+  const original=action(quick,'打开原始 PDF',()=>openLocalPaper(item,1));
+  PaperUI.set(original,'先看原文','Read PDF now');
+  let firstPage;
+  const caption=action(quick,'打开原始 PDF',()=>openLocalPaper(item,firstPage));
+  caption.hidden=true;
+  item.onFigureProgress=({page,total,figures,firstCaptionPage})=>{
    if(activeView!==viewKey)return;
    activity.max=total;activity.value=page;
+   if(firstCaptionPage&&firstPage!==firstCaptionPage){
+    firstPage=firstCaptionPage;caption.hidden=false;
+    PaperUI.set(caption,'首条图注 · 第 '+firstPage+' 页','First caption · p.'+firstPage);
+   }
    PaperUI.set(count,'已检查 '+page+' / '+total+' 页，找到 '+figures+' 幅图','Checked '+page+' of '+total+' pages · '+figures+' figures');
   };
   if(item.figureProgress)item.onFigureProgress(item.figureProgress);
@@ -857,7 +867,10 @@ body:has(.pl-figure-host) #literaturePane{max-width:1430px}
        const parser=window.PaperStoryDocuments;
        if(!parser?.read)throw Error('文件读取器未能加载。可先粘贴原文。');
        result=await parser.read(file,{fullPdf:/\.pdf$/i.test(file.name),maxRecords:MAX_RECORDS,maxChars:MAX_TEXT,keepPdf:role==='main'&&Boolean(window.PaperFigureExtractor),
-        onProgress:(page,total)=>notice('正在读取正文 · 第 '+page+' / '+total+' 页','loading',role,'Reading the text · page '+page+' of '+total)});
+        onProgress:(page,total)=>{
+         progress.max=total;progress.value=page;
+         notice('正在读取正文 · 第 '+page+' / '+total+' 页','loading',role,'Reading the text · page '+page+' of '+total);
+        }});
       }
       const beforeMain=currentMain();
       const {item,change}=pushItem(name,result,key,role,'',/.pdf$/i.test(file.name)?file:null,fieldChoice);
@@ -876,7 +889,7 @@ body:has(.pl-figure-host) #literaturePane{max-width:1430px}
       pushItem(name,{},key,role,reason,/\.pdf$/i.test(file.name)?file:null);failed.push([name,reason]);
      }
     }
-   }finally{pending--;}
+   }finally{progress.removeAttribute('value');pending--;}
    const summary=[];
    if(success)summary.push('已读取 '+success+' 份。');
    if(changes.length)summary.push(...changes);

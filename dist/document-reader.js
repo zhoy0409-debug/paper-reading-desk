@@ -47,7 +47,8 @@
     pdfjs.GlobalWorkerOptions.workerSrc = workerURL;
     const task = pdfjs.getDocument({data:new Uint8Array(buffer),
       cMapUrl:new URL('cmaps/',base).href,cMapPacked:true,
-      standardFontDataUrl:new URL('standard_fonts/',base).href,wasmUrl:new URL('wasm/',base).href,useWasm:false,
+      standardFontDataUrl:new URL('standard_fonts/',base).href,wasmUrl:new URL('wasm/',base).href,
+      useWasm:typeof WebAssembly==='object',
       isEvalSupported:false,disableFontFace:true,useSystemFonts:false,
       enableXfa:false,stopAtErrors:false});
     const textCache=new Map();

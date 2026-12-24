@@ -135,6 +135,56 @@ assert.equal(central('积分法研究光束的近场分布').text,'用积分法�
 assert.equal(central('Predicting electricity demand using temperature readings').text,'Can temperature readings predict electricity demand?');
 assert.equal(central('两种材料的光学性质','本研究探讨光照对聚合物薄膜的影响。').text,'光照对聚合物薄膜有何影响？');
 assert(Q.resolve({title:'Report 032',rows:[]}).unresolved);
+// A section heading with a question mark must not outrank a concrete objective.
+const reviewAim='The aim of this review was to evaluate the effects (benefits and harms) of aerobic exercise in adults with limited mobility.';
+const genericHeading='WHAT ARE THE MAIN RESULTS OF THE COCHRANE REVIEW?';
+const reviewCore=Q.resolve({title:'Exercise programs: a Cochrane review',titleConfirmed:true,aims:[
+  {text:genericHeading,quote:genericHeading,page:2,role:'question'},
+  {text:reviewAim,quote:reviewAim,page:1,role:'reviewAim'}
+]});
+assert.equal(reviewCore.text,'What are the benefits and harms of aerobic exercise in adults with limited mobility?');
+assert.equal(reviewCore.quote,reviewAim);
+assert.equal(reviewCore.page,1);
+assert(central('Summary of the Cochrane review',genericHeading).unresolved);
+assert(central('报告编号 182','本文的主要研究结果是什么？').unresolved);
+assert.equal(central('Effects of rainfall and irrigation on crop yields: a computational study using a simulation model').text,
+  'What is the effect of rainfall and irrigation on crop yields?');
+assert.equal(central('An optical filter suppresses noise and improves contrast in depth maps').text,
+  'How does an optical filter suppress noise and improve contrast in depth maps?');
+assert.equal(central('The response of plants','We investigated the effect of sunlight on water loss and looked for alternative explanations.').text,
+  'What effect does sunlight have on water loss?');
+assert.equal(central('Plant adaptations','The purpose of our study was to compare root growth and water loss between tolerant and sensitive cultivars.').text,
+  'How do tolerant and sensitive cultivars differ in root growth and water loss?');
+assert.equal(central('Image sensors','We aimed to assess the difference patterns of sensor noise between group A and group B, and between group A and group C.').text,
+  'How does sensor noise in group A differ from that in group B and group C?');
+assert(central('Session notes','We examined the material to understand how it affects our device.').unresolved);
+assert.equal(central('The detector was calibrated','We compared optical sensors to mechanical sensors.').text,
+  'How do optical sensors and mechanical sensors compare?');
+assert.equal(central('A dataset profiling the structure of porous ceramics').text,'How does the dataset characterize the structure of porous ceramics?');
+assert.equal(central('Rehabilitation techniques for older adults: a protocol for a systematic review').text,'How will the review assess rehabilitation techniques for older adults?');
+assert.equal(central('方法比较','本研究旨在比较两组学生在数学成绩方面的差异。').text,'两组学生在数学成绩方面有何差异？');
+assert.equal(central('影像学指标对术后复发的预测价值').text,'影像学指标对术后复发的预测能力如何？');
+assert.equal(central('温度对元件寿命的影响及其机制研究').text,'温度对元件寿命有何影响，作用机制是什么？');
+assert.equal(central('设备故障预测模型的构建与外部验证').text,'如何构建设备故障预测模型，外部验证表现如何？');
+assert.equal(central('Mechanisms of wave propagation in porous media').text,'What mechanisms explain wave propagation in porous media?');
+assert.equal(central('Multi-omic characterization of variations in leaf color').text,'What does multi-omic analysis reveal about variations in leaf color?');
+assert.equal(central('Synthesis and characterization of a polymer coating').text,'How was a polymer coating synthesized and characterized?');
+assert(central('Annual review','Why is this important?').unresolved);
+assert.match(central('Sensor drift','We aimed to assess the patterns of drift between group A and controls (B1), and between group A and controls (B2).').text,
+  /controls \(B1\) and controls \(B2\)\?$/);
+assert.equal(central('两种方法比较','本研究旨在比较两种校准方法与标准方法在精度方面的差异。').text,'两种校准方法与标准方法在精度方面有何差异？');
+const secondAbstract='Objective: This research was designed to investigate the use of wind speed to predict wave height.';
+const multilingual=Q.resolve({title:'Notice 462',rows:[{page:2,text:secondAbstract}]});
+assert.equal(multilingual.text,'Can wind speed predict wave height?');
+assert.equal(multilingual.quote,secondAbstract);
+assert.equal(multilingual.page,2);
+assert(Q.resolve({title:'Notice 462',rows:[{page:9,text:secondAbstract}]}).unresolved);
+const splitStart='Implementation of model based';
+const splitEnd='feature selection approach to predict system failures';
+const joined=Q.resolve({title:splitStart,rows:[{page:1,text:splitStart},{page:1,text:splitEnd}]});
+assert.match(joined.text,/predict system failures\?$/);
+assert.equal(joined.quote,splitStart+' '+splitEnd);
+assert(Q.resolve({title:splitStart,rows:[{page:1,text:splitStart},{page:2,text:splitEnd}]}).unresolved);
 assert.equal(D.parse('# Supplied heading\n- Findings\n  - Observations',[]).children[0].text,'Findings');
 assert.equal(D.parse('- Findings\n  - First result\n  - Second result',[]).children[0].text,'Findings');
 assert.match(D.outlineExcerpt({rows:roleRows,title:spectrumTitle,figures:[]}),/\[p\.2\] We study how/);

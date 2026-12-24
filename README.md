@@ -19,7 +19,7 @@ Preparing a journal club talk? Open a paper, click a figure label to see what it
 
 [See the study’s aims on its map](docs/guide/studio-map-en.webp) · [Follow Figure 8 to its supporting evidence](docs/guide/studio-map-figure-en.webp)
 
-Open **Map → Research trail** to follow a paper across the literature. Expand a passage about earlier work to see the references the authors cited there. In the contribution section, open a figure or jump to its source passage. Choose **Find citing papers** to look up later citations in a public index. To see why another paper cited this one, follow its link and read the citing passage.
+Open **Map → Research trail** to follow a paper across the literature. Jump between sections and expand the question to check its wording against the source. Expand a passage about earlier work to see the references the authors cited there. In the contribution section, open a figure or jump to its source passage. Choose **Find citing papers** to look up later citations in a public index. To see why another paper cited this one, follow its link and read the citing passage.
 
 When artwork and captions are on different pages, selecting a figure opens the artwork and its caption link opens the printed legend. For manuscripts with grouped legends and unnumbered plates at the end, the reader links the two series when their counts, order and page locations agree. Select a printed panel letter to open its close-up. [See the seven figures and 99 panels in two editions of the same paper](docs/journal-layouts.md#pmid-42248891)
 
@@ -33,9 +33,9 @@ When two panels use the same label and have identifiable captions, click the lab
 
 For questions about a method or a group, start with the paper’s own caption and text. You can also search the literature or enter your own DeepSeek or Qwen API key to ask a model inside the reader. Confirming a model request uses your own provider account.
 
-The web address stays the same as updates are published. On Windows, unzip the portable edition and double-click `start.cmd`. Python is included. Open **Updates** beside the language switch to install a new version. Starting with 0.4.21, a brief Windows file lock triggers a retry using the verified download. If an older copy is missing this control, close it and open the latest ZIP in a new folder.
+The web address stays the same after each update. On Windows x64, close the old reader and open `Reading-Desk-Windows-x64.exe` once. Keep the launcher window open while reading. Use **Updates** for future versions.
 
-[English user guide](README.en.md) · [Download for Windows](https://github.com/zhoy0409-debug/paper-reading-desk/releases/latest/download/Reading-Desk-Windows-x64.zip) · [PDF checks across 38 journals](https://github.com/zhoy0409-debug/paper-reading-desk/blob/main/docs/journal-layouts.md)
+[English user guide](README.en.md) · [Download for Windows](https://github.com/zhoy0409-debug/paper-reading-desk/releases/download/v0.4.27/Reading-Desk-Windows-x64.exe) · [PDF checks across 38 journals](https://github.com/zhoy0409-debug/paper-reading-desk/blob/main/docs/journal-layouts.md)
 
 ---
 
@@ -58,7 +58,7 @@ The web address stays the same as updates are published. On Windows, unzip the p
 
 [看这篇论文的研究目的](docs/guide/studio-map-zh.webp) · [看图 8 和支持它的原文证据](docs/guide/studio-map-figure-zh.webp)
 
-打开「脑图 → 文献脉络」，可以顺着一个科学问题往前、往后读。展开前人工作的原句，可以看到作者在这里引用了哪篇文献。在「本文推进了什么」里，可以打开对应的图，或回到 PDF 的原文页。点「查询后续引用」能找到后来引用本文的论文，点论文题名即可到来源查看具体引用理由。
+打开「脑图 → 文献脉络」，可以顺着一个科学问题往前、往后读。用上方导航切换章节，展开科学问题可以核对原句。展开前人工作的原句，可以看到作者在这里引用了哪篇文献。在「本文推进了什么」里，可以打开对应的图，或回到 PDF 的原文页。点「查询后续引用」能找到后来引用本文的论文，点论文题名即可到来源查看具体引用理由。
 
 遇到插图与图注分开排版的论文，点图号打开插图，点图注页码查看原文。有些早期稿先集中列图注，再把无编号的图版放在文末。阅读器会核对数量、顺序和页位，能对应上才逐图关联。点小图字母可以打开对应特写。[看同一篇论文两个 PDF 版本的 7 张主图和 99 张小图](docs/journal-layouts.zh-CN.md#pmid-42248891)
 
@@ -72,6 +72,6 @@ The web address stays the same as updates are published. On Windows, unzip the p
 
 想弄清某个方法或分组的依据，可以先看本篇图注和正文，也可以继续检索相关文献。需要模型回答时，可在「划词追问」填入自己的 DeepSeek 或通义千问 API Key，确认发送后使用自己的模型额度。
 
-网页版更新后，刷新原来的网址即可。Windows 便携版已包含 Python，解压后双击 `start.cmd` 即可打开。点语言切换旁的「版本更新」就能下载安装新版。从 0.4.21 起，遇到 Windows 暂时占用文件，更新器会用已经校验的安装包自动重试。旧版如果看不到这个入口，关闭旧版，把最新包解压到新文件夹后打开即可。
+网页版更新后，刷新原来的网址即可。使用 Windows 64 位版时，请先关闭旧版，再双击 `Reading-Desk-Windows-x64.exe`。阅读期间保留启动窗口。旧版用户需要手动换用一次，之后可在「版本更新」里升级。
 
-[中文使用指南](README.zh-CN.md) · [下载 Windows 便携版](https://github.com/zhoy0409-debug/paper-reading-desk/releases/latest/download/Reading-Desk-Windows-x64.zip) · [查看 38 种期刊的 PDF 实测结果](https://github.com/zhoy0409-debug/paper-reading-desk/blob/main/docs/journal-layouts.zh-CN.md)
+[中文使用指南](README.zh-CN.md) · [下载 Windows 便携版](https://github.com/zhoy0409-debug/paper-reading-desk/releases/download/v0.4.27/Reading-Desk-Windows-x64.exe) · [查看 38 种期刊的 PDF 实测结果](https://github.com/zhoy0409-debug/paper-reading-desk/blob/main/docs/journal-layouts.zh-CN.md)

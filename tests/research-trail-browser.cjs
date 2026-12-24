@@ -60,6 +60,23 @@ const mapButton='.st-views [data-view="map"]',toggle='.mm-trail-toggle',pane='.r
       }finally{if(saved!==null)localStorage.setItem(key,saved);}
     });
     if(process.env.READER_TRAIL_SCREENSHOT)await page.screenshot({path:process.env.READER_TRAIL_SCREENSHOT});
+    const originText=page.locator('.trail-origin');
+    if(await originText.count()){
+      await originText.locator('summary').click();
+      assert.ok((await originText.locator('blockquote').first().innerText()).length>8);
+      await originText.locator('summary').click();
+    }
+    const jumps=page.locator('.trail-nav [data-jump]');
+    assert.ok(await jumps.count()>=3);
+    for(const key of ['citing','prior']){
+      await page.locator('.trail-nav [data-jump='+key+']').click();
+      const visible=await page.locator('[data-trail='+key+'] h3').evaluate(el=>{
+        const {top,bottom}=el.getBoundingClientRect(),box=el.closest('.research-trail').getBoundingClientRect();
+        return top>=box.top-1&&bottom<=box.bottom+1;
+      });
+      assert(visible,'Section heading obscured after navigation to '+key);
+    }
+    assert.equal(requests.length,0,'Navigation alone must not send lookup requests');
     const prior=page.locator('[data-trail=prior] .trail-passage').first();
     assert(await prior.count(),'Expected prior work in '+path.basename(file));
     const priorPage=await verifySource(prior.locator('.trail-actions button').first());
