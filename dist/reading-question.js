@@ -514,6 +514,10 @@
     const question=hasTitle&&relation(headline);
     const topic=hasTitle&&topicQuestion(headline);
     const goals=aims.filter(n=>!n.role||/^(?:aim|reviewAim|question|scope)$/.test(n.role));
+    // A verified interrogative title scopes the whole article even when
+    // a very long first subquestion cannot fit the compact root node.
+    if(hasTitle&&usable(title)&&/^(?:can|could|do|does|did|is|are|how|why|what|which|when|where)\b[^?]{12,}\?$/i.test(title)&&goals.some(a=>a.listed&&a.text.length>240))
+      return supported(title,evidence);
     const firstAim=goals[0];
     if(firstAim){
       const correlates=firstAim.text.match(/\b(?:identify|examine|explore|assess|investigate|determine) (?:the )?(?:[^.;:]{3,126} )?correlates of ([^.;:]{5,135})\.$/i);

@@ -434,6 +434,16 @@ export async function translatePassage(original,from,translate,{field='auto'}={}
 // evidence of a null effect.
 function contextualChinese(s,text){
   let t=text.replace(/([\u3400-\u9fff])\s+(?=[\u3400-\u9fff])/gu,'$1');
+  if(/\bbiliteracy\b/i.test(s))
+    t=t.replace(/中英(?:文|语)?双(?:语|写词|写作)(?!读写)/g,'中英文双语读写').replace(/双写词/g,'双语读写');
+  if(/\b(?:exposure to|exposed to)\b/i.test(s)&&/\b(?:L[12]|biliteracy|language|literacy)\b/i.test(s))
+    t=t.replace(/暴露于/g,'接触').replace(/在接触\s*L2的程度上有所不同/g,'接触第二语言（L2）的程度不同');
+  if(/\blength of stay\b/i.test(s)&&/\b(?:admission|patient|hospital|mortality)\b/i.test(s))
+    t=t.replace(/停留时间|住院时间/g,'住院时长').replace(/院内住院时长/g,'住院时长').replace(/修改预警评分/g,'改良早期预警评分');
+  if(/\bin-hospital length of stay\b/i.test(s)&&/\bmortality\b/i.test(s))
+    t=t.replace(/和死亡率/g,'和院内死亡率');
+  if(/^A bidirectional approach that examines .+ is scarce\.$/i.test(s))
+    t=t.replace(/^一种双向方法[,，]\s*检查(.+)是稀缺的。$/,'很少有研究从双向角度探讨$1。');
   if(/\bsports groups?\b/i.test(s))t=t.replace(/参与运动组|参与体育团体/g,'参加体育团体活动').replace(/参加体育团体(?!活动)/g,'参加体育团体活动');
   if(/\bcorrelates of\b/i.test(s))t=t.replace(/的相关性知之甚少/g,'的相关因素知之甚少');
   if(/\bdiel (?:movement|migration|activity)\b/i.test(s))
@@ -661,6 +671,18 @@ function contextualChinese(s,text){
 // A model can turn "how are X and Y related?" into "does Y increase X?".
 // Localize the two nominal operands independently and keep the relation fixed.
 async function relationChinese(s,translate,field){
+  // Translate a shared population once. "Later in grade N" specifies
+  // a grade of onset, not an interval beginning after that grade.
+  const exposure=s.match(/^Are there differences in (.{3,74}) between ([A-Z][a-z]+) (children|students) who in addition to typical exposure to \2 language and literacy skills, were exposed to ([A-Z][a-z]+) as a second language \(L2\) and literacy from an early age vs\. those who were exposed to \4 language and literacy later in grade (\d{1,2})\?$/);
+  if(exposure){
+    const languages={Chinese:'中文',English:'英语',French:'法语',Spanish:'西班牙语',German:'德语'};
+    const home=languages[exposure[2]],second=languages[exposure[4]];
+    const group=({Chinese:'中国',English:'英格兰',French:'法国',German:'德国',Spanish:'西班牙'})[exposure[2]]+(exposure[3]==='children'?'儿童':'学生');
+    if(home&&second)
+      return '在正常接触'+home+'及其读写的'+group+'中，从小就接触第二语言（L2）'+second+'及其读写的一组，与到'+exposure[5]+'年级才开始接触的一组相比，'+await noun(exposure[1])+'是否存在差异？';
+  }
+  const mixed=s.match(/^There (?:is|was) (mixed|conflicting|inconsistent) evidence (?:regarding|on|about|for) the (effectiveness|efficacy|safety) of (.{3,90})\.$/i);
+  if(mixed)return '关于'+await noun(mixed[3])+'的'+(mixed[2].toLowerCase()==='safety'?'安全性':'有效性')+'，现有研究证据不一致。';
   const household=s.match(/^Household-level data (?:which|that) examin(?:e|es|ing) the economic impact of (.{2,70}) on households (?:is|are|remains?) limited (?:for|in) LMICs\.$/);
   if(household)return '中低收入国家（LMICs）关于'+await noun(household[1])+'对家庭经济影响的家庭层面数据有限。';
   // Training and diet qualify the association, not the two correlated outcomes.
@@ -813,6 +835,8 @@ async function relationChinese(s,translate,field){
     const symbol=raw.match(/ \([A-Z]{1,8}\)$/)?.[0]||'';
     const name=raw.slice(0,raw.length-symbol.length);
     const k=name.toLowerCase();
+    if(k==='linguistic and cognitive skills')return '语言和认知技能'+symbol;
+    if(k==='early warning scores')return '早期预警评分'+symbol;
     if(k==='depression')return '抑郁'+symbol;
     if(k==='sports group participation')return '参加体育团体活动'+symbol;
     const nlp={'generic summarization':'通用摘要生成','query-focused summarization':'面向查询的摘要生成',queries:'查询',documents:'文档',summaries:'摘要'};

@@ -422,3 +422,11 @@ const crossPage={aims:[],background:[]};
 intent.refine(crossPage,{title:'Regional rainfall in highland communities',rows:brokenRows,passages:D.sentences(brokenRows)});
 assert.equal(crossPage.background[0].sources[0].page,2);
 assert.equal(crossPage.background[0].quote,brokenRows[1].text);
+const separated=study('Development of reading and vocabulary',[
+  'Introduction',
+  'We aim to assess whether home reading affects language development in school.',
+  'Our study aimed to address this research gap.',
+  'Two research questions were presented below. Q1: How do books at home affect reading? Q2: Do scores vary with age?'
+]);
+assert.equal(separated.aim.filter(a=>a.listed).length,2);
+assert(!separated.aim.some(a=>a.text.includes('address this research gap')));
