@@ -635,7 +635,7 @@ const articleLabel=/^[^\p{L}\p{N}]*(?:(?:original |full[- ]length )?(?:research 
 function cleanTitle(meta){
  for(const candidate of [meta?.metadata?.get?.('dc:title'),meta?.info?.Title]){
   const title=norm(candidate);
-  if(title.length<6||title.length>250||!/\p{L}/u.test(title)||journalIssueLine.test(title)||articleLabel.test(title)||
+  if(title.length<6||title.length>250||!/\p{L}/u.test(title)||/^[a-z]{2,12}\.\d{4,}\s+\d+\.\.\d+$/i.test(title)||journalIssueLine.test(title)||articleLabel.test(title)||
      /^(?:untitled|document|manuscript|microsoft word)$/i.test(title)||/\.(?:pdf|dvi|tex|ps|eps|docx?)$/i.test(title))continue;
   return title;
  }

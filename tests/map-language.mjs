@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict';
 import {mapChinese,translatePassage} from '../dist/scientific-translation.js';
+import {fieldTerms} from '../dist/discipline-glossary.js';
+assert.equal(fieldTerms('sensor precision','computing')[0].value,'精度');
+assert.equal(fieldTerms('precision and recall','computing')[0].value,'精确率');
+assert.match(await mapChinese('We measured oculometric parameters in children.',async()=>'我们测量了儿童的排空参数。'),/眼部生物测量指标/);
+assert.match(await mapChinese('The Atlantic meridional overturning circulation varies.',async()=>'大西洋经皮倾覆环流有变化。'),/大西洋经向翻转环流/);
+assert.doesNotMatch(await mapChinese('We measured emptying parameters.',async()=>'我们测量了排空参数。'),/眼部/);
 const title='Attraction–Repulsion Spectrum in Neighbor Embeddings';
 assert.equal(await mapChinese(title,async()=>{throw Error('Exact terms already known')}),'邻域嵌入中的吸引力与排斥力谱');
 const known=async()=>{throw Error('Phrase must be grounded in the supplied terms')};

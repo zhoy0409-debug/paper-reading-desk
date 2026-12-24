@@ -28,7 +28,11 @@
     function passage(parent,item){
       const card=element('article','trail-passage'),text=element('p'),actions=element('div','trail-actions');
       card.append(text,actions);parent.append(card);
-      if(item.zh)PaperUI.set(text,item.zh,item.en||item.text);
+      // Some PDFs encode ± as a digit, producing two decimal points in one
+      // measurement. Do not infer a sign or display it as a verified number.
+      const malformed=(item.text?.match(/\b\d+\.\d{2,}\.\d+\b/g)||[]).length>=2;
+      if(malformed)PaperUI.set(text,'PDF 中的数值可能连在了一起。请点原文页码核对。','Some PDF values appear joined. Check the source page.');
+      else if(item.zh)PaperUI.set(text,item.zh,item.en||item.text);
       else PaperLanguageText.bind(text,item.text,{showSource:true});
       if(item.figure){
         const num=item.label.replace(/^(?:Fig(?:ure)?\.?|图)\s*/i,'');

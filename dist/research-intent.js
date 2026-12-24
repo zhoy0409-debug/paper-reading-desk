@@ -398,6 +398,8 @@
       }
       for(const [i,p] of front.entries()){
         const prev=front[i-1];
+        if(/^(?:only (?:a )?few (?:of these |of the )?(?:[\w-]+ ){0,2}studies (?:were|have been) (?:conducted|performed|carried out)|(?:\w+, )?there is insufficient empirical evidence (?:on|about|for) )/i.test(p.text))
+          gaps.push({text:p.text,quote:p.text,page:p.page,role:'gap',check:'source',score:26});
         if(/^This presents a challenge\b.{0,120}\blittle prior knowledge/i.test(p.text)&&prev?.page===p.page&&/requires knowledge of/i.test(prev.text)){
           gaps.push({text:prev.text+' '+p.text,quote:prev.text,page:p.page,role:'challenge',check:'source',score:27,
             sources:[{page:p.page,quote:p.text,check:'source'}]});

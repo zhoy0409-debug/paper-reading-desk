@@ -76,6 +76,8 @@ function matcher(field){
 export function fieldTerms(text,choice='auto'){
   const field=resolveField(choice,text),{terms,pattern}=matcher(field);
   return Array.from(text.matchAll(pattern),m=>{
+    if(field==='computing'&&/^precision$/i.test(m[0])&&/\b(?:sensor|measurement|instrument|spatial|temporal) precision\b|\bprecision of (?:the )?(?:sensors?|measurements?|instruments?)\b/i.test(text)&&!/\brecall\b/i.test(text))
+      return {index:m.index,original:m[0],value:'精度'};
     return {index:m.index,original:m[0],value:terms.get(normalizedKey(m[0]))};
   });
 }

@@ -98,6 +98,7 @@
       },80);
     }
     async function getWorker(){
+      if(closed)throw Error('Closed');
       if(!creating){
         creating=import(file('tesseract.esm.min.js')).then(async({default:ocr})=>{
           if(closed)throw Error('Closed');
@@ -538,11 +539,12 @@
       return result.filter(k=>accepted.some(s=>s.text===k.text&&Math.abs(s.y0-k.y0)<s.y1-s.y0));
     }
     const labelCache=new Map();
-    function panelLabels(page,box,isCurrent,{canvas,onLabels}={}){
+    function panelLabels(page,box,current,{canvas,onLabels}={}){
+      const isCurrent=()=>!closed&&current();
       const key=JSON.stringify([page,box]);
       if(labelCache.has(key))return Promise.resolve(labelCache.get(key));
       const job=chain.then(async()=>{
-        if(closed||!isCurrent())return [];
+        if(!isCurrent())return [];
         let c=canvas;
         if(!c){
           const pic=await session.renderRegion(page,box,{quality:'slide',isCurrent});
@@ -587,7 +589,15 @@
       });
       chain=job.catch(()=>{});return job;
     }
-    return {show,reset,panelLabels,prepareLabels:getWorker,destroy(){closed=true;reset();cache.clear();previews.clear();worker?.terminate()}};
+    async function destroy(){
+      if(closed)return;
+      closed=true;reset();cache.clear();previews.clear();labelCache.clear();
+      // Tesseract encodes a canvas asynchronously before posting to its worker.
+      // Invalidate results now, but keep the worker alive for the in-flight job.
+      await Promise.allSettled([creating,chain]);
+      await worker?.terminate();
+    }
+    return {show,reset,panelLabels,prepareLabels:getWorker,destroy};
   }
   window.HistogramReader={create};
 })();

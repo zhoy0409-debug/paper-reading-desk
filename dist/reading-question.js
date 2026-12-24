@@ -514,12 +514,30 @@
     const question=hasTitle&&relation(headline);
     const topic=hasTitle&&topicQuestion(headline);
     const goals=aims.filter(n=>!n.role||/^(?:aim|reviewAim|question|scope)$/.test(n.role));
+    // A numbered primary aim precedes downstream comparisons used to validate
+    // the measurements. Preserve the domain, spatial contrast and covariates.
+    const multi=goals.find(a=>/^we aim(?:ed)? \(1\) to quantify\b/i.test(a.text));
+    if(multi){
+      const change=multi.text.match(/quantify the change in (.{3,60}?) broadly \((?:i\.e\., )?([A-Za-z-]+)-wide\).*identify spatial variations in the rate of .{3,65} change across .{3,85}? zones; and \(3\) to characterize the relationships between .{3,65}? change, (.{3,90})\.$/i);
+      if(change){
+        const q=supported('How does the rate of change in '+change[1]+' vary across '+change[2]+' climate zones, and how is it related to '+change[3].replace(', and ',' and ')+'?',multi);
+        if(q)return q;
+      }
+    }
     const stated=goals.filter(a=>a.listed&&usable(a.text));
     if(stated.length>1){
       // Prefer a stated umbrella objective to one isolated subquestion.
       const aim=goals.find(a=>!a.listed&&a.role!=='question');
       const s=aim?.text||'';
       let m;
+      if(m=s.match(/^This (?:systematic |scoping )?review examines the influence of (.{3,85}) on (.{3,99})\.$/i)){
+        const features=stated.find(n=>/^What are the (?:key |main )?characteristics of effective /i.test(n.text));
+        if(features){
+          const term=x=>x.replace(/ \([A-Z]{2,8}\)/g,'');
+          const q=supported('How do '+term(m[1])+' affect '+term(m[2])+', and what characterizes effective programs?',aim,features);
+          if(q&&/ programs$/i.test(m[1]))return q;
+        }
+      }
       if(m=s.match(/\bon the (benefits and challenges|risks and benefits|advantages and disadvantages) of (.{6,140})\.$/i))
         return supported('What are the '+m[1]+' of '+m[2]+'?',aim);
       if(m=s.match(/\b(?:evidence|research) on the types of (.{5,75}) used with (.{4,38}), their impact on (.{5,60}), and the barriers (?:to|affecting) adoption\.$/i))

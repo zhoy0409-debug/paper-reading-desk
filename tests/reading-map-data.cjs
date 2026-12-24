@@ -383,3 +383,8 @@ const comparison='What differences in drought exposure (wet vs. dry seasons) are
 const set={aims:[],background:[]};
 intent.refine(set,{title:surveyTitle,rows:[{page:1,text:'Our research questions are: RQ1: '+rq1+' RQ2: '+comparison}],passages:[]});
 assert.equal(set.aims[1].quote,comparison);
+const limited='Only few of these longitudinal studies were performed in coastal communities.';
+const evidence={aims:[],background:[]};
+const gapRows=[{text:'Introduction',page:1},{text:limited,page:1}];
+intent.refine(evidence,{title:surveyTitle,rows:gapRows,passages:D.sentences(gapRows)});
+assert(evidence.background.some(n=>n.role==='gap'&&n.quote===limited&&n.page===1));

@@ -1,4 +1,4 @@
-const {fieldTerms,resolveField}=await (globalThis.PaperLanguageText?.glossary()??import('./discipline-glossary.js?rev=0416'));
+const {fieldTerms,resolveField}=await (globalThis.PaperLanguageText?.glossary()??import('./discipline-glossary.js?rev=0429'));
 // Translate supported scientific constructions from their captured subjects and modifiers.
 // Keep the source visible for every passage; opaque identifiers must survive machine translation.
 export function normalizeSelection(text){
@@ -434,6 +434,16 @@ export async function translatePassage(original,from,translate,{field='auto'}={}
 // evidence of a null effect.
 function contextualChinese(s,text){
   let t=text.replace(/([\u3400-\u9fff])\s+(?=[\u3400-\u9fff])/gu,'$1');
+  if(/\bSLA\b/.test(s)&&/\b(?:glaciers?|snowline|snow line|ice sheets?)\b/i.test(s)){
+    t=t.replace(/苏丹解放军|服务级别协议|服务水平协议/g,'SLA').replace(/形态地形/g,'形态与地形');
+    if(/\bmorpho-topographic\b/i.test(s))t=t.replace(/形态图变量/g,'形态与地形变量').replace(/气候和形态与地形/g,'气候、形态与地形');
+    if(!t.includes('雪线高度'))t=t.replace(/\bSLA\b/,'雪线高度（SLA）');
+  }
+  if(/\boculometric\b/i.test(s))t=t.replace(/排空参数|几何参数|分量参数|眼球参数|眼部参数/g,'眼部生物测量指标');
+  if(/\bGreater Beijing\b/i.test(s))t=t.replace(/大北京的学童/g,'北京地区学童');
+  if(/\bmeridional overturning circulation\b/i.test(s))t=t.replace(/经皮倾覆环流|经向倾覆环流/g,'经向翻转环流');
+  if(/\b(?:teacher|teachers)\b/i.test(s)&&/\b(?:beliefs|professional development)\b/i.test(s))t=t.replace(/教师信仰/g,'教师观念').replace(/数字融合/g,'数字技术整合');
+  if(/\bOnly (?:a )?few of these longitudinal studies\b/i.test(s))t=t.replace(/只有很少的这些纵向研究/g,'这些纵向研究中只有少数');
   // Preserve an author surname next to the same cited year. Restrict to
   // parenthesized single citations so prose or a different author cannot match.
   for(const m of s.matchAll(/\(([A-Z][\p{L}’-]+) et al\.,? ((?:19|20)\d{2})\)/gu)){
@@ -448,7 +458,14 @@ function contextualChinese(s,text){
   if(/\bdeployed with older adults\b/i.test(s))t=t.replace(/与老年人一起部署了/g,'面向老年人采用了').replace(/设计功能/g,'设计特征');
   if(/\blearned components\b/i.test(s))t=t.replace(/其他学习的组件/g,'其他通过训练获得的组件');
   if(/\bmissing or ignored by users\b/i.test(s))t=t.replace(/被用户遗漏或忽略/g,'缺失或被用户忽略');
-  if(/\bnaturalistic settings?\b/i.test(s))t=t.replace(/自然主义环境/g,'真实情境').replace(/很少有研究研究/g,'很少有研究考察');
+  if(/\bnaturalistic (?:settings?|environments?)\b/i.test(s))t=t.replace(/自然主义环境/g,'真实情境').replace(/很少有研究研究/g,'很少有研究考察');
+  if(/\b(?:education(?:al)?|students?|teachers?)\b/i.test(s)){
+    if(/\bdo not allow\b/i.test(s))t=t.replace(/不允许探索/g,'无法探究');
+    if(/\bdigital integration\b/i.test(s))t=t.replace(/数字集成/g,'数字技术整合');
+    if(/\beffective programs\b/i.test(s))t=t.replace(/有效课程/g,'有效项目');
+  }
+  if(/\bassessment options\b/i.test(s))t=t.replace(/鉴于可用评估选项的广度/g,'由于可选的评估方法众多').replace(/使我们对([^。，]{1,32})的理解复杂化/g,'也使我们更难理解$1');
+  if(/\bMT\b/.test(s)&&/\b(?:dialects?|languages?|translations?)\b/i.test(s))t=t.replace(/关于方言和语言变体\s*MT\s*的现有数据/g,'针对现有方言和语言变体机器翻译（MT）数据');
   if(/\bimmediate and delayed\b/i.test(s))t=t.replace(/直接和延迟/g,'即时和滞后');
   if(/\breconstruct the evolution of\b.{2,65}\bover recent decades\b/i.test(s)&&!t.includes('几十年'))t=t.replace(/重建(.{2,68}?)的演变/g,'重建$1近几十年来的演变');
   if(/\btask-specific training\b/i.test(s))t=t.replace(/特定任务培训/g,'任务特异性训练').replace(/该培训/g,'该训练');
@@ -559,6 +576,14 @@ function contextualChinese(s,text){
   if(/\bon the wake of\b/i.test(s)&&/\bturbine\b/i.test(s))t=t.replace(/风力机的影响/g,'风力机尾流的影响');
   if(/\bfield campaigns?\b/i.test(s)&&/\b(?:observation|calibration|measurement|instrument|lidar|radar)\w*/i.test(s))
     t=t.replace(/实地(?:运动|宣传|活动)/g,'外场观测');
+  if(/\bLabrador Sea Water\b/.test(s))t=t.replace(/拉布拉多海水(?!团)/g,'拉布拉多海水团').replace(/表面因子/g,'海表因素');
+  if(/\bstudy on the stability of the calibration of\b/i.test(s))
+    t=t.replace(/我们提出了关于校准稳定性的研究。\s*(?=[A-Z])/g,'我们研究了以下仪器的校准稳定性。研究对象为 ');
+  // A retained acronym may lose its opening parenthesis next to a foreign institute name.
+  for(const [,abbr] of s.matchAll(/\(([A-Z]{2,10})\) in [A-Z]/g))
+    t=t.replace(new RegExp('在\\s*([A-Z][^()。]{3,96}?)开发\\s*'+abbr+'\\s*\\)\\s*在([^，,。]{2,8})[,，]'),'，由$2的 $1（'+abbr+'）开发，');
+  if(/\bover a period of \d+ years\b/i.test(s))
+    t=t.replace(/在一段时间内\s*(\d+)\s*年/g,'研究历时$1年').replace(/和跨越几个外场观测/g,'，涵盖多次外场观测');
   if(/\bthermal diffusivity\b/i.test(s))t=t.replace(/热扩散(?!率|系数)/g,'热扩散率');
   if(/\b(?:instrument|measurement|sampling|numerical)\b/i.test(s))
     t=t.replace(/错误评估/g,'误差评估').replace(/传感器温度和位置的精确率/g,'传感器的测温和定位精度');
@@ -574,7 +599,7 @@ function contextualChinese(s,text){
   if(/\b(?:graph neural networks?|fully connected networks?)\b/i.test(s))
     t=t.replace(/图形神经网络/g,'图神经网络').replace(/完全连接的网络/g,'全连接网络');
   if(/\b(?:violations? of expectations?|expectations?[’']? violations?)\b/i.test(s))
-    t=t.replace(/严重违规行为|严重侵犯/g,'严重偏离预期').replace(/期望侵犯|预期侵犯|违规行为|违规/g,'预期偏差').replace(/预期预期偏差/g,'预期偏差').replace(/预期偏差的程度/g,'预期偏差程度').replace(/测量为EEG/g,'用EEG测量');
+    t=t.replace(/严重违规行为|严重侵犯/g,'严重偏离预期').replace(/期望侵犯|预期侵犯|违规行为|违规/g,'预期偏差').replace(/(?:期望|预期)预期偏差/g,'预期偏差').replace(/预期偏差的程度/g,'预期偏差程度').replace(/测量为EEG/g,'用EEG测量');
   if(/\bnaturalistic music listening\b/i.test(s))t=t.replace(/自然主义音乐聆听/g,'自然聆听音乐');
   if(/\b(?:Asian honey bee|Apis cerana)\b/i.test(s))t=t.replace(/亚洲东方蜜蜂/g,'东方蜜蜂');
   if(/\bnon-chronic conditions\b/i.test(s))t=t.replace(/非长期条件|非慢性条件/g,'非慢性疾病');
@@ -590,6 +615,15 @@ function contextualChinese(s,text){
 // A model can turn "how are X and Y related?" into "does Y increase X?".
 // Localize the two nominal operands independently and keep the relation fixed.
 async function relationChinese(s,translate,field){
+  // Preserve opposite directions within a single observational association.
+  const time=s.match(/^(?:Conclusions?: )?(.{3,94}) was (significantly )?associated with (less|more) time spent (outdoors|indoors) and (less|more) time spent (outdoors|indoors) in (.{4,79}?) within a study period of (one|two|three) years?\.$/i);
+  if(time){
+    const duration={one:'一',two:'两',three:'三'}[time[8].toLowerCase()];
+    const activity=(direction,place)=>(place==='outdoors'?'户外':'室内')+'活动时间较'+(direction==='less'?'短':'长');
+    const measure=time[1].match(/^A change in (.{3,51}) indicating an increase in (.{3,40})$/i);
+    const outcome=measure?'提示'+await noun(measure[2])+'加重的'+await noun(measure[1])+'变化':await noun(time[1]);
+    return '在对'+await noun(time[7])+'为期'+duration+'年的观察中，'+outcome+'与'+activity(time[3],time[4])+'、'+activity(time[5],time[6])+(time[2]?'显著':'')+'相关。';
+  }
   const precision=s.match(/^To address this, we use synthetic datasets to isolate the numerical errors of the (temporal and spatial|spatial and temporal) sampling interval and the precision of sensor (temperature|pressure|depth) and position in recovering known (.{3,60}) values using this method\.$/i);
   if(precision){
     const quantity={temperature:'测温',pressure:'测压',depth:'测深'}[precision[2].toLowerCase()];
@@ -655,15 +689,17 @@ async function relationChinese(s,translate,field){
     const k=name.toLowerCase();
     const terms={'peak plantarflexion angle':'峰值跖屈角','plantarflexion angle':'跖屈角','peak dorsiflexion angle':'峰值背屈角','well-being':'福祉','hallucinations':'幻觉','healthy participants':'健康受试者','streamflow':'径流量'};
     if(terms[k])return terms[k]+symbol;
+    if(k==='oculometric parameters')return '眼部生物测量指标'+symbol;
+    if(k==='thermal diffusivity')return '热扩散率'+symbol;
     const device=k.match(/^(simple, )?(low-cost )?(push-off|gait|balance) (?:re)?training (device|protocol)$/);
     if(device)return (device[1]?'简易':'')+(device[2]?'低成本':'')+({gait:'步态',balance:'平衡','push-off':'蹬地'})[device[3]]+(k.includes('retraining')?'再训练':'训练')+(device[4]==='device'?'装置':'方案')+symbol;
     const value=modelText(await translate(name,'en')).replace(/[。.]+$/,'');
     if(!/[\u3400-\u9fff]/.test(value))throw validation('target','Untranslated operand');
     return (/\bevapotranspiration\b/i.test(name)?value.replace(/蒸发(?:散)?(?:量)?|蒸散率/g,'蒸散量').replace(/集水(?:口)?(?=实际)/g,'流域'):value)+symbol;
   }
-  const [a,b,time,place]=await Promise.all([parts[2],parts[4],parts[5],parts[6]].map(noun));
+  const [a,b,period,place]=await Promise.all([parts[2],parts[4],parts[5],parts[6]].map(noun));
   const subject=a+changeWord(parts[1]),outcome=b+changeWord(parts[3]);
-  return place+time+(time?'，':'')+(gap?subject+'对'+outcome+'的贡献尚未得到充分量化。':subject+'与'+outcome+'有何关联？');
+  return place+period+(period?'，':'')+(gap?subject+'对'+outcome+'的贡献尚未得到充分量化。':subject+'与'+outcome+'有何关联？');
 }
 export async function mapChinese(source,translate,{keepLatinNames=false,field='auto'}={}){
   field=resolveField(field,source);
