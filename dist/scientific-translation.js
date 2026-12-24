@@ -440,21 +440,44 @@ function contextualChinese(s,text){
   // In clinical skills training "during fellowship" refers to the period
   // of specialist training. Leave fellowships awarded as funding alone.
   if(/\b(?:colonoscopy|endoscopy|surgical|surgery|endoscopic|laparoscopy|bronchoscopy)\b/i.test(s)){
+    if(/\bfellows\b/i.test(s)&&/\btraining\b/i.test(s))
+      t=t.replace(/研究员/g,'进修医师');
+    if(/\bcolonoscopy observation\b/i.test(s))
+      t=t.replace(/进行足够的结肠镜检查和上内窥镜检查经验/g,'积累充分的结肠镜观摩和上消化道内镜检查经验');
     if(/\bduring (?:a |the |their )?fellowship\b/i.test(s)&&/\b(?:proficiency|training|competence|skill|skills|trainees?)\b/i.test(s))
-      t=t.replace(/奖学金期间/g,'专科进修期间');
+      t=t.replace(/奖学金期间/g,'专科进修期间').replace(/在奖学金(?!申请|评选)/g,'在专科进修期间')
+        .replace(/影响整个学习过程和整体熟练程度的([^。；]{2,18})在专科进修期间/g,'影响专科进修期间$1的整个学习过程和总体熟练程度');
     if(/\bpre-?training\b/i.test(s))t=t.replace(/预训练计划/g,'预培训计划');
     if(/\bproficiency\b/i.test(s))t=t.replace(/镜检查能力/g,'镜操作熟练程度');
     if(/\bwhether\b[^.;]+\band helps? trainees\b/i.test(s))t=t.replace(/并帮助受训人员/g,'以及能否帮助受训人员');
     if(/\bprior knowledge\b/i.test(s))t=t.replace(/先验知识/g,'已有知识');
     if(/\badenoma detection rate\b/i.test(s))t=t.replace(/腺瘤检测率/g,'腺瘤检出率').replace(/\(ADR\)/g,'（ADR）');
   }
+  if(/\bfellowship\b/i.test(s)&&/\b(?:trainees?|colonoscopy|ADR|endoscopy)\b/.test(s)&&/\bhalf of\b/i.test(s))
+    t=t.replace(/(?:研究金|奖学金)的后半年/g,'专科进修的后半年').replace(/(?:研究金|奖学金)的下半年/g,'专科进修的下半年');
+  if(/\bpre-trained and (?:not pre-trained|untrained) groups\b/i.test(s))
+    t=t.replace(/预先训练和未预先训练的组/g,'预训练组与未预训练组');
+  if(/\bnative T[12] maps?\b/i.test(s)&&/\b(?:ventricular|cine|myocardi\w*|cardiac|chamber)\b/i.test(s)){
+    t=t.replace(/原生\s*(T[12])\s*地图/g,'原生 $1 图');
+    if(/\bcine (?:4|four)[- ]chamber images?\b/i.test(s))
+      t=t.replace(/(?:电影|电影式|cine)\s*(?:4|四)[- ]?(?:腔|室)(?:图像|图象|影像)/gi,'四腔心电影图像')
+        .replace(/四腔心电影图像在末端?舒张/g,'四腔心电影图像，舒张末期').replace(/和末端?收缩/g,'和收缩末期');
+  }
   if(/\b(?:myocardi\w*|cardiac|ventricular)\b/i.test(s)&&/\bT[12]\b/i.test(s)){
     if(/\bdiffuse(?:ly)? diseased myocardium\b/i.test(s))
-      t=t.replace(/(?:扩散性疾病的|弥漫性(?:疾病|病变)性|弥漫性疾病的)心肌/g,'弥漫性病变心肌')
+      t=t.replace(/(?:扩散性疾病的|弥漫性(?:疾病|病变)性|弥漫性(?:患病|疾病)的)心肌/g,'弥漫性病变心肌')
         .replace(/健康和弥漫性病变心肌/g,'健康心肌与弥漫性病变心肌');
     if(/\bnative T[12] mapping\b/i.test(s))t=t.replace(/原生\s*(T[12])\s*(?:映射|测绘|地图)/g,'原生 $1 定量成像');
     if(/\bmid-ventricular short[- ]axis\b/i.test(s))
-      t=t.replace(/(?:中心机|心室中部|中室)短轴(?:位)?/g,'心室中部短轴位').replace(/原生\s*(T[12])\s*地图/g,'原生 $1 图');
+      t=t.replace(/(?:中心机|中心心|心室中部|中室)短轴(?:位)?/g,'心室中部短轴位').replace(/原生\s*(T[12])\s*地图/g,'原生 $1 图');
+    if(/\bendocardial and epicardial contours\b/i.test(s))
+      t=t.replace(/内心和史诗般的轮廓/g,'心内膜与心外膜轮廓').replace(/在内心内圈边缘/g,'位于心内膜侧').replace(/在外的epicardial边缘/g,'位于心外膜侧')
+        .replace(/([><]\s*\d+)\s*岁月\s*CMR\s*经验/g,'$1 年 CMR 经验')
+        .replace(/(\d+%)\s*排除了由此产生的心肌区域/g,'排除了所圈定心肌区域的 $1')
+        .replace(/测量平均心肌\s*(T[12])\s*使用免费软件获得的(.{2,16}短轴位)切片中的值\s*(\d[\d.]+\s*R\d+)/g,'使用免费软件测量所采集的$2图像上的心肌 $1 平均值（软件版本 $3）');
+    if(/\bpartial volume artifacts?\b/i.test(s))t=t.replace(/部分体积(?:工件|伪影)/g,'部分容积伪影');
+    if(/\bdoes not allow for differentiating\b/i.test(s))t=t.replace(/不允许区分/g,'无法区分');
+    if(/\branged\b.{0,95}\bbetween\b/i.test(s))t=t.replace(/在健康心脏在(\d+至\d+毫秒[（(]图\s*\d+[)）])之间的受试者中范围/g,'在心脏健康的受试者中为 $1');
     if(/\baverage native myocardial T[12] value\b/i.test(s)){
       t=t.replace(/平均原生心肌\s*(T[12])\s*值/g,'心肌原生 $1 平均值');
       if(/\bdiagnostic classifier between\b/i.test(s))
