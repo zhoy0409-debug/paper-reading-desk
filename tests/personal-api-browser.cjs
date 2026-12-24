@@ -114,7 +114,11 @@ async function test() {
     await page.locator('.st-views [data-view=read]').click();
     await page.locator('.rq-tabs [data-view="ask"]').first().click();
     if(!(await pwd.isVisible()))await setting.locator('summary').click();
-    await forget.click();
+    // Use the mobile touch path for both key operations. Verify the selected
+    // account before removal and wait for the reader's actual acknowledgement.
+    assert.equal(await setting.locator('select').inputValue(),'qwen');
+    if(mobile)await forget.tap();else await forget.click();
+    await setting.getByRole('status').filter({hasText:zh?'本次 Key 已移除':'Session key removed'}).waitFor();
     assert.equal(await provider.inputValue(),'evidence');
     assert.deepEqual(await page.evaluate(()=>ReaderBrowserModels.options().available),{evidence:true,deepseek:true,qwen:false});
     const stored=await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage]));

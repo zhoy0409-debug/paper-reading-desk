@@ -71,7 +71,7 @@ jobs:
           test -s _site/cover-en.webp
           test -s _site/cover-zh.webp
           test -s _site/film/en.html
-      - name: Test the reader at its public subpath
+      - name: Install browser and media test dependencies
         timeout-minutes: 12
         run: |
           npm install --prefix "$RUNNER_TEMP/reader-qa" --no-audit --no-fund playwright-core@1.65.1
@@ -84,6 +84,13 @@ jobs:
           printf 'Dir::Etc::sourceparts "%s";\nAcquire::Retries "3";\n' "$RUNNER_TEMP/reader-apt-sources" > "$RUNNER_TEMP/reader-apt.conf"
           sudo env APT_CONFIG="$RUNNER_TEMP/reader-apt.conf" "$(command -v node)" "$NODE_PATH/playwright-core/cli.js" install-deps chromium webkit
           node "$NODE_PATH/playwright-core/cli.js" install chromium webkit
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get -c "$RUNNER_TEMP/reader-apt.conf" install -y ffmpeg
+          fi
+      - name: Test the reader at its public subpath
+        timeout-minutes: 12
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/reader-qa/node_modules"
           python3 -m http.server 8174 --bind 127.0.0.1 --directory _site >"$RUNNER_TEMP/reader-http.log" 2>&1 &
           server_pid=$!
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=localhost' -addext 'subjectAltName=IP:127.0.0.1,DNS:localhost' -keyout "$RUNNER_TEMP/reader.key" -out "$RUNNER_TEMP/reader.crt" 2>/dev/null
@@ -98,9 +105,6 @@ jobs:
           node tests/translation-transfer.mjs
           node tests/selection-engine-browser.cjs http://127.0.0.1:8174/read/
           READER_BROWSER=webkit node tests/selection-engine-browser.cjs http://127.0.0.1:8174/read/ --healthy
-          if ! command -v ffmpeg >/dev/null; then
-            sudo apt-get -c "$RUNNER_TEMP/reader-apt.conf" install -y ffmpeg
-          fi
           python3 tests/tour-media.py
           node tests/paper-map-browser.cjs http://127.0.0.1:8174/read/
           node tests/research-trail.cjs
