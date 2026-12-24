@@ -61,7 +61,10 @@
     catch(error){
       // A first-load cache write can fail when tabs fetch the same model.
       // Reuse the engine and verified buffers. Never retry a digest error.
-      if(error?.stage!=='download'||navigator.onLine===false)throw error;
+      // Fetch rejects with TypeError when no response was obtained. Keep
+      // HTTP errors, cancellations and timeouts on the explicit retry path.
+      const reason=error?.cause?.cause??error?.cause;
+      if(error?.stage!=='download'||reason?.name!=='TypeError'||navigator.onLine===false)throw error;
       console.warn('[Reading Desk · paper · retry download]',error);
       await new Promise(resolve=>setTimeout(resolve,350));
       response=await translator.translate({...request});

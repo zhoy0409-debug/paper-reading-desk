@@ -434,6 +434,23 @@ export async function translatePassage(original,from,translate,{field='auto'}={}
 // evidence of a null effect.
 function contextualChinese(s,text){
   let t=text.replace(/([\u3400-\u9fff])\s+(?=[\u3400-\u9fff])/gu,'$1');
+  // Preserve an author surname next to the same cited year. Restrict to
+  // parenthesized single citations so prose or a different author cannot match.
+  for(const m of s.matchAll(/\(([A-Z][\p{L}’-]+) et al\.,? ((?:19|20)\d{2})\)/gu)){
+    const year=m[2];
+    if(s.split(year).length===2)t=t.replace(new RegExp('([（(])[\\u3400-\\u9fff]{1,12}等(?:人)?[,，] *'+year+'(?=[年）)])','u'),'$1'+m[1]+' 等，'+year);
+  }
+  if(/\bleaf[- ]set\b/i.test(s))t=t.replace(/叶子设置之前和之后/g,'展叶前后').replace(/叶子设置/g,'展叶');
+  if(/\byears in the program\b/i.test(s)&&/\bstudents?\b/i.test(s))t=t.replace(/课程年数/g,'在读年限');
+  if(/\bcloud fraction\b/i.test(s))t=t.replace(/云分数/g,'云量');
+  if(/\bgeomorphic channel networks?\b/i.test(s))t=t.replace(/地貌通道网络/g,'地貌河道网络');
+  if(/\bindividual ([A-Z]{2,6}) dimensions\b/.test(s))t=t.replace(/个人([A-Z]{2,6})维度/g,'$1的各个维度');
+  if(/\bdeployed with older adults\b/i.test(s))t=t.replace(/与老年人一起部署了/g,'面向老年人采用了').replace(/设计功能/g,'设计特征');
+  if(/\blearned components\b/i.test(s))t=t.replace(/其他学习的组件/g,'其他通过训练获得的组件');
+  if(/\bmissing or ignored by users\b/i.test(s))t=t.replace(/被用户遗漏或忽略/g,'缺失或被用户忽略');
+  if(/\bnaturalistic settings?\b/i.test(s))t=t.replace(/自然主义环境/g,'真实情境').replace(/很少有研究研究/g,'很少有研究考察');
+  if(/\bimmediate and delayed\b/i.test(s))t=t.replace(/直接和延迟/g,'即时和滞后');
+  if(/\breconstruct the evolution of\b.{2,65}\bover recent decades\b/i.test(s)&&!t.includes('几十年'))t=t.replace(/重建(.{2,68}?)的演变/g,'重建$1近几十年来的演变');
   if(/\btask-specific training\b/i.test(s))t=t.replace(/特定任务培训/g,'任务特异性训练').replace(/该培训/g,'该训练');
   if(/\bcumbersome\b/i.test(s)&&/\b(?:device|exoskeleton|orthos)[a-z]*/i.test(s))
     t=t.replace(/繁琐的/g,'笨重的').replace(/和复杂的使用/g,'且操作复杂').replace(/使它们不切实际的标准临床使用/g,'难以用于常规临床实践');
@@ -525,6 +542,7 @@ function contextualChinese(s,text){
   if(/\b(?:planned trial|protocol for)\b/i.test(s))t=t.replace(/计划在计划中的试验中/g,'方案能否在拟开展的试验中').replace(/协议/g,'方案');
   if(/\b(?:cortical responses?|expectation violations?)\b/i.test(s))t=t.replace(/预期预期偏差/g,'预期偏差').replace(/皮质反应/g,'皮层反应');
   if(/\b(?:machine translation|MT|decoding|language models?)\b/i.test(s))t=t.replace(/大量多语言模型/g,'大规模多语言模型').replace(/脱靶机翻译/g,'机器翻译的目标语言错误').replace(/源[–-]反向/g,'源文对比').replace(/语言对流解码/g,'语言对比解码');
+  if(/\boff[- ]target (?:machine )?translations?\b/i.test(s))t=t.replace(/目标语言错误/g,'输出语言与指定语言不符的问题');
   if(/\blight curves?\b/i.test(s)&&/\belk\b/i.test(s))t=t.replace(/麋鹿/g,'elk').replace(/混合光度测量/g,'混叠测光数据').replace(/单个来源/g,'单个光源');
   const province=s.match(/in the ([A-Z][a-z]+) Province \(([A-Z][a-z]+)\)/);
   if(province&&/\brecovered\b/i.test(s))
@@ -572,6 +590,11 @@ function contextualChinese(s,text){
 // A model can turn "how are X and Y related?" into "does Y increase X?".
 // Localize the two nominal operands independently and keep the relation fixed.
 async function relationChinese(s,translate,field){
+  const precision=s.match(/^To address this, we use synthetic datasets to isolate the numerical errors of the (temporal and spatial|spatial and temporal) sampling interval and the precision of sensor (temperature|pressure|depth) and position in recovering known (.{3,60}) values using this method\.$/i);
+  if(precision){
+    const quantity={temperature:'测温',pressure:'测压',depth:'测深'}[precision[2].toLowerCase()];
+    return '我们用合成数据集检验该方法能否还原已知的'+await noun(precision[3])+'值，并分别考察时空采样间隔、传感器'+quantity+'精度和定位精度对数值误差的影响。';
+  }
   const corpus=s.match(/^To (?:alleviate|address|resolve) this (?:issue|problem), we (?:compile|construct|create) and release ([A-Za-z0-9-]+), a contrastive (dialectal|multilingual) benchmark encompassing (\d+) (?:different )?(?:variations|variants) from (\w+) (?:different )?languages\.$/i);
   if(corpus){
     const n=({one:'一',two:'两',three:'三',four:'四',five:'五',six:'六',seven:'七',eight:'八',nine:'九',ten:'十',eleven:'十一',twelve:'十二'})[corpus[4].toLowerCase()]||Number(corpus[4]);

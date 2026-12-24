@@ -53,4 +53,5 @@ assert.deepEqual((await translatePassage(portal,'en',async()=>clean.replace('Exa
 assert.deepEqual((await translatePassage(portal.replace('reports','no reports'),'en',async()=>clean)).issues,['facts']);
 assert.match(await mapChinese('From what age is mental rotation training effective?',async()=>'心理轮班训练从几岁开始有效？'),/心理旋转训练/);
 assert.match(await mapChinese('The transfer of treadmill-induced aftereffects is incomplete.',async()=>'跑步机诱导的后遗症转移是不完整的。'),/后效应/);
+assert.match(await mapChinese('We compared canopy temperature before and after leaf-set.',async()=>'我们比较了叶子设置之前和之后的树冠温度。'),/展叶前后/);
 assert.match(await mapChinese('To address this problem, we create and release TEST, a contrastive multilingual benchmark encompassing 120 variants from five languages.',async()=>'评测'),/TEST，覆盖五种语言的120种变体/);
