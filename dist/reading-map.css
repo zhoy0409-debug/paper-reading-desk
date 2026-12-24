@@ -1,4 +1,5 @@
 /* Outline rail, mind map and literature */
+html[lang="en"] .trail-translation-source{display:none}
 /* ---------- outline ---------- */
 @media(min-width:1001px){
   #literaturePane .frw.st{grid-template-columns:292px minmax(0,1fr);transition:grid-template-columns .32s var(--ease)}

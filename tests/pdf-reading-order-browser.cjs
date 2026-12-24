@@ -58,6 +58,8 @@ function paper(metadataTitle='Gauge response at 3Ã— magnification',coverOnly=
     await page.goto(new URL('?lang=en',base).href);
     await page.addLocatorHandler(page.locator('.gd-skip:visible'),b=>b.click());
     await page.evaluate(()=>{
+      const create=HistogramReader.create;
+      HistogramReader.create=(...args)=>(window.figureReader=create(...args));
       const api=PaperReadingEvidence;
       window.PaperReadingEvidence={...api,enrich(item,paper,session){
         const result=api.enrich(item,paper,session);
@@ -95,11 +97,23 @@ function paper(metadataTitle='Gauge response at 3Ã— magnification',coverOnly=
       return images.map(img=>img?{page:img.page,valid:img.blob.size>0}:null);
     });
     assert.deepEqual(crops,[...Array(11).fill(null),{page:83,valid:true}]);
+    // Pause a real OCR request between canvas encoding and its worker message.
+    // Replacing the paper must settle the old job without publishing stale labels.
+    await page.evaluate(()=>{
+      const canvas=document.createElement('canvas');
+      canvas.getContext('2d').fillText('Gauge',10,20);
+      const encode=canvas.toBlob.bind(canvas);
+      canvas.toBlob=(...args)=>{window.resumeEncoding=()=>encode(...args)};
+      figureReader.panelLabels(83,{x:0,y:0,width:1,height:1},()=>true,
+        {canvas,onLabels:()=>{window.staleLabels=true}}).then(labels=>{window.oldLabelCount=labels.length});
+    });
+    await page.waitForFunction(()=>!!window.resumeEncoding);
     const unconfirmed='A different sample at 3Ã— magnification';
     await page.evaluate(()=>{window.indexResult=null;});
     await page.locator('input[id$="-main"]').first().setInputFiles(paper(unconfirmed,true).file);
     await page.waitForFunction(()=>window.indexResult,null,{timeout:30000});
     assert.equal(await page.evaluate(()=>indexResult.title),unconfirmed);
+    await page.evaluate(()=>resumeEncoding());
     // Neither a publisher's article category nor a production filename
     // should obscure the printed heading. A symbol can enlarge line two.
     const titleLines=['BT /R 16 Tf 45 695 Td (A new design for the) Tj ET',
@@ -110,6 +124,9 @@ function paper(metadataTitle='Gauge response at 3Ã— magnification',coverOnly=
       await page.waitForFunction(()=>window.indexResult,null,{timeout:30000});
       assert.equal(await page.evaluate(()=>indexResult.title),'A new design for the Measurement of Light Intensity');
     }
+    assert.deepEqual(errors,[]);
+    await page.waitForFunction(()=>window.oldLabelCount!==undefined);
+    assert.deepEqual(await page.evaluate(()=>[oldLabelCount,!!window.staleLabels]),[0,false]);
     assert.deepEqual(errors,[]);
     console.log('83 PDF pages, 2340 consecutive observations, both column encodings, skipped numbering and a linked final figure passed.');
   }finally{await browser.close()}

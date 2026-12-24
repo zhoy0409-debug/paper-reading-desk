@@ -137,7 +137,8 @@
         gaps.push({...evidence(s),refs:cited(s,citations)});seen.add(s.text);
       }
     }
-    return {genre,aims:aims.filter(a=>a.quote!==core?.quote),prior:priorWork(front,citations,background),gaps,core,figures:byFigure};
+    const questions=branch('aim').filter(a=>a.listed&&a.role==='question');
+    return {genre,questions,aims:aims.filter(a=>a.quote!==core?.quote),prior:priorWork(front,citations,background),gaps,core,figures:byFigure};
   }
   const api={collect};
   if(typeof module==='object'&&module.exports)module.exports=api;else globalThis.ResearchTrail=api;

@@ -322,3 +322,129 @@ const pairObjective='The purpose of our study was to compare the effectiveness o
 const variants=['Le dispositif sensoriel (Senso).','Remote equipment (RE) and sensorium (Senso) were compared.'];
 assert.match(objectiveWith(pairObjective,variants).text,/and sensorium compare/);
 assert.match(objectiveWith(pairObjective,[...variants,'Remote equipment (RE) and sensometry (Senso)']).text,/and Senso compare/);
+
+// Independent layouts and vocabulary. A source match alone would also pass
+// for the wrong endpoint, an author affiliation, or a cited study's objective.
+const intent=require('../dist/research-intent.js');
+const study=(title,lines)=>{
+  const rows=lines.map(text=>({text,page:1}));
+  const passages=D.sentences(rows);
+  const data=D.local({title,rows,passages,figures:[],sections:[]});
+  return {passages,aim:data.children.find(n=>n.key==='aim')?.children||[],q:D.paperQuestion({rows,title,titleConfirmed:true})};
+};
+const survey=study('Perceptions of flooding in coastal towns',[
+  'Department of Geography, University of Example',
+  'This paper examines how people respond to flooding in coastal communities.',
+  'Specifically, we explore whether access to transport influences evacuation decisions among local households.'
+]);
+assert(survey.passages[0].text.startsWith('This paper'));
+assert.match(survey.aim[0].text,/access to transport/);
+assert.match(survey.q.text,/access to transport influences evacuation decisions/);
+const endpoint='The primary objective of this pilot randomized trial was to determine the preliminary effectiveness of home visits on daily activity compared with usual care.';
+const studyTrial=study('Home visits improve quality of life: A randomized trial',[
+  'Abstract',endpoint,'Secondary aims were to assess whether effects were modified by gender or employment.'
+]);
+assert.match(studyTrial.q.text,/usual care.*home visits.*daily activity/i);
+assert.doesNotMatch(studyTrial.q.text,/quality of life/);
+assert.equal(studyTrial.aim[0].quote,endpoint);
+const previous='A new algorithm was proposed by Chen et al. 31 The two main objectives of this study were speed and safety.';
+const own={text:'We evaluated a navigation system in ocean currents.',role:'aim',quote:'We evaluated a navigation system in ocean currents.',page:1};
+const base={aims:[own],background:[]};
+intent.refine(base,{rows:[],passages:[{text:previous,page:2,section:'introduction'}],title:'Evaluating navigation systems'});
+assert.equal(base.aims[0],own);
+const tool=study('Orbits: A numerical tool for dynamics',['Abstract','Statement of Need Orbits is a Julia package designed for fast modeling of planetary orbits.']);
+assert.match(tool.q.text,/planetary orbits be modeled efficiently/);
+assert.equal(tool.aim[0].role,'scope');
+assert.match(study('How winds affect coastal erosion',['Introduction']).q.text,/How do winds affect coastal erosion/);
+console.log('PASS independent aims, trial endpoints, author attribution and software questions');
+const rq1='How do winter rainfall and groundwater levels vary across regions?';
+const rq2='Does urban development affect rainfall patterns?';
+const rq3='What explains the observed groundwater levels?';
+const listed={aims:[],background:[]},surveyTitle='Winter rainfall and groundwater levels';
+const listedRows=[
+  {page:2,text:'We address the following research questions.'},
+  {page:2,text:'1. '+rq1+' 2. '+rq2},
+  {page:3,text:'3. '+rq3}
+];
+intent.refine(listed,{title:surveyTitle,rows:listedRows,passages:[]});
+assert.deepEqual(listed.aims.map(n=>[n.page,n.quote]),[[2,rq1],[2,rq2],[3,rq3]]);
+assert.equal(D.paperQuestion({title:surveyTitle,titleConfirmed:true,rows:listedRows}).text,rq1);
+for(const prefix of ['In a previous study we posed the following research questions:', 'Survey questions:']){
+  const old={aims:[],background:[]};
+  intent.refine(old,{title:surveyTitle,rows:[{page:1,text:prefix+' (1) '+rq1}],passages:[]});
+  assert.equal(old.aims.length,0);
+}
+assert(intent.negativeResult('Analysis of survey responses revealed 16 challenges faced by learners.'));
+const audience=study('Effect of packaging on purchases for children',['Abstract',
+  'This study aimed to assess the impact of packaging on caregivers’ purchases of fruit for children.']);
+assert.match(audience.q.text,/on caregivers’ purchases of fruit for children/);
+console.log('PASS question lists, page continuation, cited studies, buyer and beneficiary');
+const comparison='What differences in drought exposure (wet vs. dry seasons) are observed across regions?';
+const set={aims:[],background:[]};
+intent.refine(set,{title:surveyTitle,rows:[{page:1,text:'Our research questions are: RQ1: '+rq1+' RQ2: '+comparison}],passages:[]});
+assert.equal(set.aims[1].quote,comparison);
+const limited='Only few of these longitudinal studies were performed in coastal communities.';
+const evidence={aims:[],background:[]};
+const gapRows=[{text:'Introduction',page:1},{text:limited,page:1}];
+intent.refine(evidence,{title:surveyTitle,rows:gapRows,passages:D.sentences(gapRows)});
+assert(evidence.background.some(n=>n.role==='gap'&&n.quote===limited&&n.page===1));
+const dualTask=study('A unified framework for multispectral mapping',[
+  'Abstract',
+  'In this paper, we propose a unified framework for elevation mapping and land mapping, under the assumption that only data for the latter are available.'
+]);
+assert.match(dualTask.q.text,/using only data for land mapping\?$/);
+const inline=study('Variation in song rate across bird populations',[
+  'Introduction',
+  'The objective of this study was to identify factors that explain variation in song rate across bird populations.',
+  'We aimed to answer the following questions: Are food supplies related to i) song rate and ii) migration timing?',
+  'Further, iii) are those patterns seasonal, and iv) are they influenced by habitat?'
+]);
+assert.match(inline.q.text,/Which factors are associated with variation in song rate/);
+assert.equal(inline.aim.filter(a=>a.listed&&a.quote.includes(')')).length,2);
+const marine=study('Habitat structure and movement',[
+  'Introduction',
+  'Against this background, we aim to examine the relationship between local rainfall and movement patterns in coastal communities.',
+  'We address the following questions: (i) How does rainfall vary across study sites? (ii) Is distance associated with elevation?'
+]);
+assert.equal(marine.aim.filter(a=>a.listed).length,2);
+assert.match(marine.q.text,/relationship between local rainfall and movement patterns/);
+const population=study('Correlates of participation among older adults',[
+  'The purpose of this study was to identify the behavioral and environmental correlates of participation among older adults.'
+]);
+assert.match(population.q.text,/associated with participation among older adults/);
+const factorsStudy=study('Economic trends across regions',[
+  'The aim of this study was to assess the association between regional income and education, debt and savings, to understand how these variables are related.'
+]);
+assert.equal(factorsStudy.q.text,'What is the relationship between regional income and education, debt and savings?');
+const brokenRows=[{page:1,text:'Introduction'},{page:1,text:'Regional data on seasonal rainfall'},
+  {page:2,text:'across highland communities are limited in northern countries. Other evidence follows.'}];
+const crossPage={aims:[],background:[]};
+intent.refine(crossPage,{title:'Regional rainfall in highland communities',rows:brokenRows,passages:D.sentences(brokenRows)});
+assert.equal(crossPage.background[0].sources[0].page,2);
+assert.equal(crossPage.background[0].quote,brokenRows[1].text);
+const separated=study('Development of reading and vocabulary',[
+  'Introduction',
+  'We aim to assess whether home reading affects language development in school.',
+  'Our study aimed to address this research gap.',
+  'Two research questions were presented below. Q1: How do books at home affect reading? Q2: Do scores vary with age?'
+]);
+assert.equal(separated.aim.filter(a=>a.listed).length,2);
+assert(!separated.aim.some(a=>a.text.includes('address this research gap')));
+const weatherData=study('Measurement quality',[
+  'The objective of this paper is to extract relevant information from rainfall data and identify problems that can arise when fitting seasonal models.'
+]);
+assert.equal(weatherData.q.text,'What relevant information can be extracted from rainfall data, and what problems can arise when fitting seasonal models?');
+const languageTask=study('Rule-Based Entity Detection and Classification',[
+  'Rule-Based Entity Detection and Classification',
+  'Introduction',
+  'We focus on the detection and classification of named entities.'
+]);
+assert.equal(languageTask.q.text,'How can a rule-based approach detect and classify named entities?');
+assert.equal(languageTask.q.sources[0].quote,'Rule-Based Entity Detection and Classification');
+const frequent='The aim of this study was to determine whether daily walking is associated with increased activity in adults.';
+assert(!/same individual/.test(study('Walking and activity',[frequent]).q.text));
+const pairedActivity=study('Walking and activity',[frequent,'Daily walking and activity were recorded on different days for the same participant.']);
+assert.match(pairedActivity.q.text,/^Within the same individual, is daily walking associated/);
+assert.match(pairedActivity.q.sources[0].quote,/same participant/);
+assert.match(pairedActivity.q.sources[0].quote,/participant\.$/);
+require('./research-intent-contrast.cjs');

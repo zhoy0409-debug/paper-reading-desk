@@ -635,7 +635,7 @@ const articleLabel=/^[^\p{L}\p{N}]*(?:(?:original |full[- ]length )?(?:research 
 function cleanTitle(meta){
  for(const candidate of [meta?.metadata?.get?.('dc:title'),meta?.info?.Title]){
   const title=norm(candidate);
-  if(title.length<6||title.length>250||journalIssueLine.test(title)||articleLabel.test(title)||
+  if(title.length<6||title.length>250||!/\p{L}/u.test(title)||/^[a-z]{2,12}\.\d{4,}\s+\d+\.\.\d+$/i.test(title)||journalIssueLine.test(title)||articleLabel.test(title)||
      /^(?:untitled|document|manuscript|microsoft word)$/i.test(title)||/\.(?:pdf|dvi|tex|ps|eps|docx?)$/i.test(title))continue;
   return title;
  }
@@ -759,6 +759,10 @@ async function scan(file,options={}){
       let last=first;
       // Consecutive title lines must share type size and a column or centre line.
       for(const line of headings.slice(headings.indexOf(first)+1)){
+       // A credit in the opposite column can fall between two title
+       // baselines. Only skip smaller, disjoint text within one line gap.
+       if(line.base-last.base<=first.size*2.05&&line.size<first.size*.8&&
+          (line.x1<first.x0-first.size*.35||line.x0>first.x1+first.size*.35))continue;
        const continuation=line.font===first.font&&Math.abs(line.x0-first.x0)<2&&/^\p{Ll}/u.test(line.text);
        if(parts.length>=(continuation?6:4) || Math.abs(line.size-first.size)>first.size*.06 ||
           line.base-last.base<first.size*.65 || line.base-last.base>first.size*(continuation?2.05:1.65))break;

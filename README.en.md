@@ -1,6 +1,6 @@
 # Reading Desk
 
-[Open the reader](https://zhoy0409-debug.github.io/paper-reading-desk/read/?lang=en) · [打开中文阅读器](https://zhoy0409-debug.github.io/paper-reading-desk/read/?lang=zh) · [Download for Windows](https://github.com/zhoy0409-debug/paper-reading-desk/releases/download/v0.4.28/Reading-Desk-Windows-x64.exe) · [中文说明](README.zh-CN.md)
+[Open the reader](https://zhoy0409-debug.github.io/paper-reading-desk/read/?lang=en) · [打开中文阅读器](https://zhoy0409-debug.github.io/paper-reading-desk/read/?lang=zh) · [Download for Windows](https://github.com/zhoy0409-debug/paper-reading-desk/releases/download/v0.4.29/Reading-Desk-Windows-x64.exe) · [中文说明](README.zh-CN.md)
 
 Share the reader link above with your group. It opens without a GitHub account. Refresh the same address for the latest published version.
 
@@ -196,7 +196,7 @@ Open the map at the research question or the authors’ statement of focus. Foll
 
 In **Ask AI**, select **DeepSeek** or **Qwen** under **Answer service**. Enter your key under **Use your own API key**, then choose **Use this key**. Review the excerpts, confirm and send your question. The browser calls the selected provider directly. Each model request uses your own provider account. The web key is cleared on refresh or when the tab closes. In the Windows edition a key entered here lasts until the reader service exits. You can remove it sooner in the same panel.
 
-If you use 0.4.26 or earlier, close the reader and open the new Windows application once. [Download for Windows](https://github.com/zhoy0409-debug/paper-reading-desk/releases/download/v0.4.28/Reading-Desk-Windows-x64.exe) · [Release notes](https://github.com/zhoy0409-debug/paper-reading-desk/releases)
+If you use 0.4.26 or earlier, close the reader and open the new Windows application once. [Download for Windows](https://github.com/zhoy0409-debug/paper-reading-desk/releases/download/v0.4.29/Reading-Desk-Windows-x64.exe) · [Release notes](https://github.com/zhoy0409-debug/paper-reading-desk/releases)
 
 On macOS or Linux, the local service can also be run from source with Python 3.8+ and `python3 preview.py`.
 

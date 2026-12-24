@@ -384,6 +384,116 @@
       }
     }
   }
+  // Prefer a complete interrogative or a task with an explicit object over
+  // guessing a predicate from a participle in the title.
+  function taskQuestion(title,evidence,goals,gaps){
+    const t=String(title||'').replace(/\.$/,'');
+    const fromTitle=q=>supported(q,evidence);
+    let m;
+    for(const g of goals){
+      const text=g.text.replace(/^(?:the |our )(?:main |primary |principal )?(?:objective|aim|purpose|goal)(?: of (?:this|the present|our) (?:study|work|project|paper|review|analysis))? (?:was|is) to (?:systematically )?/i,'').replace(/\.$/,'');
+      if(text===g.text.replace(/\.$/,''))continue;
+      if(m=text.match(/^(?:assess|evaluate|determine|study|examine|investigate) the relationships? (?:between|among) (.{8,192})$/i))
+        return supported('What is the relationship between '+m[1]+'?',g);
+      if(m=text.match(/^(?:assess|evaluate|investigate|determine) the (?:effect|impact) of (.{3,82}) on (.{4,143}?\b(?:required|needed) for .{4,96})$/i))
+        return supported('How does '+m[1]+' affect '+m[2]+'?',g);
+      if(m=text.match(/^validate, in ([^,]{4,58}), (.{4,116}?) (?:based on|using) .{4,112}?(?:implemented|applied|used) during (.{4,66})$/i)){
+        for(const hypothesis of goals){
+          const result=hypothesis.text.match(/\bwe hypothesi[sz]ed that this (.{4,82} device) would result in (increased|decreased|reduced|improved) (.{4,72}) once removed\.$/i);
+          if(result&&overlap(result[1],m[2])>=2)return supported('In '+m[1]+', does '+result[3]+' '+result[2].slice(0,-1)+' after removal of the '+result[1]+'?',g,hypothesis);
+        }
+        return supported('Can '+m[2]+' be used during '+m[3]+' in '+m[1]+'?',g);
+      }
+      if(m=text.match(/^(?:investigate|examine|study) the response of (.{4,56}) to (.{4,91}?) that might explain /i)){
+        const contrast=t.match(/^(.{5,65}) despite (.{4,61}) at (.+)$/i);
+        if(contrast&&contrast[3].includes(m[1]))return supported('Why does '+m[1]+' experience '+phrase(contrast[1])+' despite '+contrast[2]+'?',g,evidence);
+        return supported('How does '+m[1]+' respond to '+m[2]+'?',g);
+      }
+    }
+    if(m=t.match(/^((?:from what age|under what conditions|to what extent|how (?:much|many|often|well|long)) .{7,140}\?)(?: |$)/i))
+      return fromTitle(m[1]);
+    if(!goals.some(g=>/\b(?:compared|vs\.?|versus|compare|comparison)\b/i.test(g.text))&&(m=t.match(/^(?:mitigating|reducing|preventing|detecting|predicting) (.{4,86}?) (?:with|using|via) (.{5,110})$/i))){
+      const action={mitigating:'mitigate',reducing:'reduce',preventing:'prevent',detecting:'detect',predicting:'predict'}[t.split(' ')[0].toLowerCase()];
+      return fromTitle('Can '+phrase(m[2])+' '+action+' '+phrase(m[1])+'?');
+    }
+    if(m=t.match(/^(?:unravell?ing|understanding|exploring|investigating) the (function|role|purpose|origin|impact) of (.{5,158}?)(?: through | using | via |$)/i))
+      return fromTitle('What is the '+m[1]+' of '+m[2]+'?');
+    // A statement of the primary endpoint takes precedence over a headline
+    // that advertises a secondary finding. Keep preliminary trials tentative.
+    for(const g of goals){
+      if(g.role==='question'&&(/\bresearch question:/i.test(g.quote)||/^How do .+, and how do .+\?$/.test(g.text)))return supported(g.text,g);
+      if(m=g.text.match(/(?:^|, )I investigated how (.{5,105}?) (?:affected|influenced) (.{6,108})\.$/i))
+        return supported('What is the association between '+m[1]+' and '+m[2]+'?',g);
+      if(m=g.text.match(/^We (?:sought|aimed) to test the hypothesis that (.{5,75}?) produce (.{5,54}?) that (?:change|vary) with the degree of the (\w+) and that (?:are|can be) .{2,50} during (.{3,56})\.$/i)){
+        if(m[1].endsWith(' '+m[3]))return supported('During '+m[4]+', do '+m[2]+' vary with the degree of '+m[1]+'?',g);
+      }
+      if(m=g.text.match(/^The primary (?:objective|aim) of (?:this|the) .{1,88}? (?:was|is) to (?:determine|assess|evaluate) the (preliminary )?effectiveness of (.{4,99}?) on (.{3,75}?) compared (?:to|with) (.{4,61})\.$/i))
+        return supported('Compared with '+m[4]+', what effect does '+m[2]+' have on '+m[3]+'?',g);
+      if(m=g.text.match(/^We assessed the relative contributions? of (.{4,118}?) to (.{4,68})\.$/i))
+        return supported('What are the relative contributions of '+m[1]+' to '+m[2]+'?',g);
+      if(m=g.text.match(/^\S+ is an? (?:\S+ ){0,2}(?:package|library|toolkit|software|framework) designed for (?:fast |efficient )?(?:forward )?(?:modeling|modelling|simulation) of (.{5,85})\.$/i))
+        return supported('How can '+m[1]+' be modeled'+(/\b(?:fast|efficient)\b/i.test(g.text)?' efficiently':'')+'?',g);
+      if(m=g.text.match(/^We present a .{0,32}?method for (?:learning to )?(generate|estimate|measure|predict|reconstruct|classify|identify) (.{4,98}) using (.{4,88})\.$/i))
+        return supported('How can '+m[3]+' '+m[1]+' '+m[2]+'?',g);
+      if(m=g.text.match(/^To address this, we (?:use|used) .{3,60}? to isolate (?:the )?(?:numerical )?errors of (.{5,138}?) in (?:recovering|estimating) (?:known )?(.{4,65}?)(?: using this method)?\.$/i))
+        return supported('How do '+m[1]+' affect estimates of '+m[2]+'?',g);
+    }
+    if(m=t.match(/^(?:long[- ]term |temporal )?(?:evolution|variability|variation|changes?) (?:in|of) (.{6,170})$/i))
+      return fromTitle('How does '+phrase(m[1])+' vary over time?');
+    if(m=t.match(/^(.{3,52}? factors) (?:controlling|influencing|shaping|affecting) (.{4,122})$/i))
+      return fromTitle('Which '+phrase(m[1]).replace(/^([A-Z])(?=[a-z])/,l=>l.toLowerCase())+' influence '+m[2]+'?');
+    if(m=t.match(/^(?:imprints?|impact|effect|influence) of (increases?|decreases?|changes?) in (.{3,87}?) on (.{4,104}?)(?:, (?:an? |the ).+? in (.{3,46}))?$/i))
+      return fromTitle('How are '+m[1]+' in '+m[2]+' related to '+m[3]+(m[4]?' in '+m[4]:'')+'?');
+    if(m=t.match(/^Improving (.{5,120}) (in|among) (.{4,52}?) [-–—] (.{2,51}): (?:a )?protocol for /i))
+      return fromTitle('Can the '+m[4]+' improve '+m[1]+' '+m[2]+' '+m[3]+' in the planned trial?');
+    if(!goals.some(g=>/^We \w+ whether .{20,165}\.$/i.test(g.text))&&(m=t.match(/^((?:how|why|what|which|can|does|do|is|are|when|where)\b[^?]{15,210}\?)\s*[-–—:]/i)))
+      return fromTitle(m[1]);
+    if(m=t.match(/^How (.{4,98}?) (influence|affect|shape|regulate|alter|predict|change)(s?) (.{4,117})$/i))
+      return fromTitle('How '+(m[3]?'does ':'do ')+m[1]+' '+m[2]+' '+m[4]+'?');
+    if(m=t.match(/^(?:evaluating|assessing|investigating) (?:the (?:impact|effects?) of )?(.{4,82}?) on (.{4,110})$/i))
+      return fromTitle('How is '+m[1]+' related to '+m[2]+'?');
+    for(const g of goals){
+      const a=g.text.replace(/\.$/,'');
+      if(m=a.match(/^We (?:therefore )?(?:performed|conducted|undertook) a (?:systematic |scoping |narrative )?review (?:exploring|examining|assessing) (?:the current |the )?(.{5,106}?), summari[sz]ing evidence (?:specifically )?on (?:the )?impact on ([^,.;]{4,65})/i))
+        return supported('What is known about '+m[1]+' and their impact on '+m[2]+'?',g);
+      if(m=a.match(/(?:^|\. )We benchmark (?:the selected distinct |the )?(.{3,66}?) using (?:state-of-the-art )?(.{3,80}? models) and quantify (?:the )?performance discrepancies across (.{5,52})$/i))
+        return supported('How does the performance of '+m[2]+' vary across different '+m[1]+'?',g);
+      if(m=a.match(/^To address (?:this issue|this problem), known as (.{4,60}?), and .{5,100}, we propose a dataset /i)){
+        const object=t.match(/\bdataset of (.{4,136})$/i);
+        if(object)return supported('How can a dataset of '+object[1]+' help study '+m[1]+'?',g,evidence);
+      }
+      if(m=a.match(/^(?:more )?specifically,? we \w+ whether (.{8,188})$/i))
+        return supported('Is there evidence that '+m[1]+'?',g);
+      if(m=a.match(/^This (?:scoping |systematic |narrative )?review (?:assesses|examines|summari[sz]es|evaluates) (?:the current state of )?(?:the )?(?:literature|evidence|research) (?:on|for|regarding) (.{8,190})$/i))
+        return supported('What evidence is available on '+m[1]+'?',g);
+      if(m=a.match(/^(?:this (?:study|paper|review)|we) reviews? (.{10,135}?), (?:identifying|highlighting|examining) (?:key |major )?challenges (?:in|of|for) ([^,;]{4,55})/i))
+        return supported('What challenges in '+m[2]+' arise when comparing '+m[1]+'?',g);
+      if(m=a.match(/\b(?:the )?objective of evaluating (?:.{2,40}? and )?the (performance and (?:resilience|robustness|sensitivity) of .{4,120})$/i))
+        return supported('How can the '+m[1]+' be evaluated?',g);
+      if(m=a.match(/\b(?:present|introduce|propose) an? (?:new |novel )?((?:un)?supervised|automated|automatic|quantitative|computational) (?:method|approach) (?:of|for) (detecting|measuring|identifying|estimating|classifying|predicting) (.{6,135})$/i)){
+        const verb={detecting:'detect',measuring:'measure',identifying:'identify',estimating:'estimate',classifying:'classify',predicting:'predict'}[m[2].toLowerCase()];
+        const tail=m[3].replace(/,? and (discerning|distinguishing|classifying|identifying|tracking|comparing)\b/i,(_,v)=>' and '+v.replace(/ing$/,'').replace(/^compar$/,'compare'));
+        return supported('How can '+(/^[aeiou]/i.test(m[1])?'an ':'a ')+m[1]+' method '+verb+' '+tail+'?',g);
+      }
+      if(/\b(?:present|propose|introduce) an? .{2,52}design\b/i.test(a)&&(m=t.match(/^(.{4,55}?) for ([^:]{6,135})$/i)))
+        {
+          const constraint=gaps.find(v=>v.role==='challenge'&&/\bwithout \w+ing .{3,75}\.$/.test(v.text)&&overlap(t,v.text));
+          const extra=constraint?.text.match(/\bwithout (\w+ing) them\b/i);
+          const task=m[2].match(/^(.{2,42}?) harvesting and (.{3,44}?) operations$/i);
+          if(extra&&task)return supported('How can a '+phrase(m[1])+' harvest and handle '+task[1]+' without '+extra[1]+' them?',evidence,constraint);
+          return supported('How can a '+phrase(m[1])+' be designed for '+m[2]+'?',evidence,g);
+        }
+      if(/\bwe (?:propose|present|introduce|release|create) a (?:new )?dataset\b/i.test(a)&&(m=t.match(/^An? (.{0,38}?)dataset (?:of|containing|with) (.{6,154})$/i)))
+        return supported('How can a '+m[1]+'dataset of '+m[2]+' be constructed?',evidence,g);
+      if((m=t.match(/^An? (?:empirical |experimental )?study of (.{4,60}?) on (.{4,100})$/i))&&/\b(?:impact|effects?|influence|relationship)\b/i.test(a))
+        return supported('How is '+phrase(m[1])+' related to '+phrase(m[2])+'?',evidence,g);
+      if(/randomi[sz]ed controlled trial/i.test(t)&&(m=a.match(/^we (?:assessed|tested|examined) whether (.+?) (increased|decreased|improved|reduced) (.{5,104})$/i))){
+        const population=t.match(/^(.{5,90} intervention) (in |among )([^:]{4,58}):/i);
+        if(population&&overlap(population[1],m[1])>=2)
+          return supported('Did '+phrase(population[1])+' '+m[2].slice(0,-1)+' '+m[3]+' '+population[2]+phrase(population[3])+'?',g,evidence);
+      }
+    }
+  }
   function core({title='',rows=[],aims=[],gaps=[],checked,titleConfirmed=false}){
     const evidence=titleEvidence(title,rows);
     if(checked?.en&&checked?.zh){
@@ -404,6 +514,116 @@
     const question=hasTitle&&relation(headline);
     const topic=hasTitle&&topicQuestion(headline);
     const goals=aims.filter(n=>!n.role||/^(?:aim|reviewAim|question|scope)$/.test(n.role));
+    // A verified interrogative title scopes the whole article even when
+    // a very long first subquestion cannot fit the compact root node.
+    if(hasTitle&&usable(title)&&/^(?:can|could|do|does|did|is|are|how|why|what|which|when|where)\b[^?]{12,}\?$/i.test(title)&&goals.some(a=>a.listed&&a.text.length>240))
+      return supported(title,evidence);
+    const firstAim=goals[0];
+    if(firstAim){
+      // A repeated-measures comparison and a comparison of populations
+      // answer different questions. Require a second printed source for
+      // the former, even when the title suggests a longitudinal design.
+      const association=firstAim.text.match(/\b(?:determine|examine|test|assess|investigate) whether ([^.;?]{6,108}?) (is|are) associated with ([^.;?]{6,108})\.$/i);
+      if(association){
+        for(const [page,lines] of earlyPages(rows)){
+          const repeated=lines.join(' ').match(/(?:^|[.?!]\s+)([^.?!]{0,185}\bon different (?:days|occasions|visits) (?:by|for|in) the same (?:individual|participant|patient|person)\b[^.?!]{0,156}[.?!])/i);
+          if(!repeated||overlap(repeated[0],association[1]+' '+association[3])<3)continue;
+          const q=supported('Within the same individual, '+association[2]+' '+association[1]+' associated with '+association[3]+'?',firstAim,{page,quote:repeated[1].trim(),check:'source'});
+          if(q)return q;
+        }
+      }
+      // Keep both halves of a data-analysis objective. A motivating
+      // example elsewhere in the introduction may also be a question.
+      const dataGoal=firstAim.text.match(/\bto extract (?:all )?(?:possible )?(useful |relevant |valuable )?information (?:that can be found in|from) ([^.;,:]{4,75}?) and (?:highlight|identify|discuss|examine) (?:the )?(issues|problems|challenges) that (could|may|can) arise when ([^.;:]{5,95})\.$/i);
+      if(dataGoal){
+        const q=supported('What '+(dataGoal[1]||'')+'information can be extracted from '+dataGoal[2]+', and what '+dataGoal[3]+' '+dataGoal[4]+' arise when '+dataGoal[5]+'?',firstAim);
+        if(q)return q;
+      }
+      const focus=firstAim.text.match(/\b(?:focus(?:es)? on|address(?:es)?|investigate|study) (?:the )?(recognition|identification|detection|classification|extraction|generation|prediction) and (explanation|interpretation|analysis|classification|evaluation|prediction) of ([^.;:]{4,99})\.(?:$| For (?:a given|each) )/i);
+      if(focus){
+        const actions={recognition:'recognize',identification:'identify',detection:'detect',classification:'classify',extraction:'extract',generation:'generate',prediction:'predict',explanation:'explain',interpretation:'interpret',analysis:'analyze',evaluation:'evaluate'};
+        const method=evidence.page&&title.match(/^(data-driven|rule-based|model-based|learning-based|knowledge-based|graph-based|corpus-based|neural|probabilistic)\b/i);
+        if(method&&[focus[1],focus[2]].every(w=>terms(title).has(w.toLowerCase()))){
+          const q=supported('How can a '+method[1].toLowerCase()+' approach '+actions[focus[1].toLowerCase()]+' and '+actions[focus[2].toLowerCase()]+' '+focus[3]+'?',firstAim,evidence);
+          if(q)return q;
+        }
+      }
+      const correlates=firstAim.text.match(/\b(?:identify|examine|explore|assess|investigate|determine) (?:the )?(?:[^.;:]{3,126} )?correlates of ([^.;:]{5,135})\.$/i);
+      if(correlates){
+        let target=correlates[1];
+        // Preserve a frequency qualifier from the title only on matching
+        // populations and the same activity.
+        const same=headline&&headline.match(/^correlates of ((?:regular|frequent|infrequent) participation in (.+?) among (.+?))(?::|$)/i);
+        if(same&&target.toLowerCase()===(same[2].replace(/s$/i,'')+' participation among '+same[3]).toLowerCase())
+          return supported('What factors are associated with '+same[1]+'?',firstAim,evidence);
+        return supported('What factors are associated with '+target+'?',firstAim);
+      }
+      const pair=firstAim.text.match(/^(?:We (?:aim(?:ed)?|seek|sought|set out)|The (?:main |primary )?(?:aim|objective|purpose) of (?:this|the present|our) (?:study|paper|work) (?:was|is)) to (?:examine|explore|assess|investigate|determine|quantify) the (?:relationship|association|link) between ([^.;]{3,72}?) and ([^.;]{4,137}?)(?:,? to (?:(?:broaden|advance|enhance|improve) our understanding of|understand how|determine whether) .+)?\.$/i);
+      if(pair){
+        const q=supported('What is the relationship between '+pair[1]+' and '+pair[2]+'?',firstAim);
+        if(q)return q;
+      }
+      const factors=firstAim.text.match(/^The (?:main |primary )?(?:aim|purpose|objective) of (?:this|the present|our) study (?:was|is) to identify (?:proximate |underlying |key )?factors that (?:influence|affect|explain) (variation in [^.!?]{7,161})\.$/i);
+      if(factors)return supported('Which factors are associated with '+factors[1]+'?',firstAim);
+      const shared=(firstAim.quote||firstAim.text).match(/\bunified (?:model(?:l?ing)? )?framework for (.{4,60}?) and (.{2,60}?), under the assumption that only data for the (former|latter) (?:is|are) available\.$/i);
+      if(shared){
+        const q='Can a unified framework support both '+shared[1]+' and '+shared[2]+' using only data for '+shared[shared[3].toLowerCase()==='former'?1:2]+'?';
+        if(usable(q))return supported(q,firstAim);
+      }
+    }
+    // A numbered primary aim precedes downstream comparisons used to validate
+    // the measurements. Preserve the domain, spatial contrast and covariates.
+    const multi=goals.find(a=>/^we aim(?:ed)? \(1\) to quantify\b/i.test(a.text));
+    if(multi){
+      const change=multi.text.match(/quantify the change in (.{3,60}?) broadly \((?:i\.e\., )?([A-Za-z-]+)-wide\).*identify spatial variations in the rate of .{3,65} change across .{3,85}? zones; and \(3\) to characterize the relationships between .{3,65}? change, (.{3,90})\.$/i);
+      if(change){
+        const q=supported('How does the rate of change in '+change[1]+' vary across '+change[2]+' climate zones, and how is it related to '+change[3].replace(', and ',' and ')+'?',multi);
+        if(q)return q;
+      }
+    }
+    const stated=goals.filter(a=>a.listed&&usable(a.text));
+    if(stated.length>1){
+      // Prefer a stated umbrella objective to one isolated subquestion.
+      const aim=goals.find(a=>!a.listed&&a.role!=='question');
+      const s=aim?.text||'';
+      let m;
+      if(m=s.match(/^This (?:systematic |scoping )?review examines the influence of (.{3,85}) on (.{3,99})\.$/i)){
+        const features=stated.find(n=>/^What are the (?:key |main )?characteristics of effective /i.test(n.text));
+        if(features){
+          const term=x=>x.replace(/ \([A-Z]{2,8}\)/g,'');
+          const q=supported('How do '+term(m[1])+' affect '+term(m[2])+', and what characterizes effective programs?',aim,features);
+          if(q&&/ programs$/i.test(m[1]))return q;
+        }
+      }
+      if(m=s.match(/\bon the (benefits and challenges|risks and benefits|advantages and disadvantages) of (.{6,140})\.$/i))
+        return supported('What are the '+m[1]+' of '+m[2]+'?',aim);
+      if(m=s.match(/\b(?:evidence|research) on the types of (.{5,75}) used with (.{4,38}), their impact on (.{5,60}), and the barriers (?:to|affecting) adoption\.$/i))
+        return supported('How do '+m[1]+' affect '+m[3]+' among '+m[2]+', and what barriers limit adoption?',aim);
+      if(m=s.match(/\b(?:with a focus on|focusing on) how (.{2,35}) (.{4,56}) these (models|tools|systems|technologies)\.$/i)){
+        const topic=title.match(/\b(?:reuse|use|adoption)(?: and \w+)? of (.{3,72}) in (.{3,62})$/i);
+        if(topic)return supported('How do '+m[1]+' '+m[2]+' '+topic[1]+' in '+topic[2]+'?',aim,evidence);
+      }
+      if(m=s.match(/^We (?:evaluate|assess|measure) the (efficiency|effectiveness|impact) of (.{3,45}?) by (.{3,78})\.$/i)){
+        const topic=title.split(/\s+[–—-]\s+|: /)[0].replace(/^(?:communicating|analyzing|evaluating) /i,'');
+        if(topic.toLowerCase().endsWith(' '+m[2].toLowerCase()))
+          return supported('How '+(m[1]==='efficiency'?'efficiently':'effectively')+' are '+topic+' communicated by '+m[3]+'?',aim,evidence);
+      }
+      if(m=s.match(/\bby investigating (.{5,65})[’'] perceptions of their (.{3,93}) to identify\b/i))
+        return supported('How do '+m[1]+' perceive their '+m[2]+'?',aim);
+    }
+    if(stated.length){
+      const focus=stated.find(a=>a.primaryQuestion)||stated[0];
+      return supported(focus.text,focus);
+    }
+    for(const a of goals){
+      const group=a.text.match(/examine the effectiveness of (.{4,76}?) and (sex|gender) differences in (.{3,54})\.$/i);
+      if(group&&/^from what age\b/i.test(title)&&title.includes('?'))
+        return supported('From what age is '+group[1].replace(/ \([A-Z]{2,6}\)/g,'')+' effective in '+group[3]+', and are there '+group[2]+' differences?',a,evidence);
+      const effect=a.text.match(/\b(?:examine|assess|evaluate|measure) the (?:impact|effect) of (.{3,70}?) on ((?:parents|caregivers|adults|teachers|students|patients)[’'] .{5,110}?)(?: in an? [^.,]+)?\.$/i);
+      if(effect)return supported('What is the effect of '+effect[1]+' on '+effect[2]+'?',a);
+    }
+    const task=!aims.some(n=>n.role==='commentaryAim')&&taskQuestion(hasTitle?title:'',evidence,goals,gaps);
+    if(task)return task;
     for(const goal of goals){
       let m;
       if(m=goal.text.match(/\bwe (?:review and |systematically )?compare ([^.;]{5,90}? and [^.;]{4,68}?) (?:for|in) (.{6,130}?)\.$/i)){
@@ -573,7 +793,7 @@
         return {...evidence,text:finding};
       }
     }
-    if(usable(question))return {...evidence,text:question};
+    if(usable(question))return {...evidence,text:question.replace(/(\d)--(?=\d)/g,'$1–')};
     if(usable(topic))return {...evidence,text:topic};
     if(candidates[0])return {...candidates[0].n,text:candidates[0].q};
     const abstract=abstractQuestion(rows);
