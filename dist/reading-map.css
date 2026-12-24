@@ -81,8 +81,8 @@
 .research-trail h2,.research-trail h3,.research-trail h4{margin:0;font-family:var(--sans);line-height:1.4}
 .research-trail h2,.research-trail h4{font-size:14px}.research-trail h3{font-size:17px}
 .research-trail>article{font-weight:600}
-.trail-origin{margin-top:6px;font-weight:400}
-.trail-origin blockquote{margin:6px 0;padding:10px 12px;border-radius:7px;background:var(--surface-2);font:400 14px/1.6 var(--sans);user-select:text}
+.trail-origin,.trail-proof{margin-top:6px;font-weight:400}
+.trail-origin blockquote,.trail-proof blockquote{margin:6px 0;padding:10px 12px;border-radius:7px;background:var(--surface-2);font:400 14px/1.6 var(--sans);user-select:text}
 .trail-section{border-top:1px solid var(--line);padding:17px 0}
 .trail-section:first-child{border:0}.trail-section h4{margin-top:12px}
 .trail-section>small,.trail-section>p,.trail-actions small{font:400 13px/1.6 var(--sans);color:var(--muted)}

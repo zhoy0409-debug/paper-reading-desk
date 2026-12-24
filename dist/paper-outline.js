@@ -2,7 +2,7 @@
    Only complete author sentences are used. A panel the caption does not describe stays a bare letter. */
 (() => {
   'use strict';
-  const clean=s=>String(s??'').replace(/\s+/g,' ').replace(/(\p{Ll})-\s+(?=\p{Ll})/gu,'$1').trim();
+  const clean=s=>String(s??'').replace(/\s+/g,' ').replace(/(\p{Ll})-\s+(?!(?:and|or|to)\b)(?=\p{Ll})/gu,'$1').trim();
   const NUMBER=/^(\d{1,2}(?:\.\d{1,2}){0,2})\.?\s+(\p{Lu}[^!?]{2,88})$/u;
   const KNOWN=/^(?:abstract|introduction|background|related work|methods?|materials and methods|results?|results and discussion|discussion|conclusions?|摘要|引言|背景|方法|结果|讨论|结论)$/i;
   const REFS=/^(?:references(?: and notes)?|bibliography|literature cited|références|referências(?: bibliográficas)?|referencias(?: bibliográficas)?|参考文献|引用文献)$/i;

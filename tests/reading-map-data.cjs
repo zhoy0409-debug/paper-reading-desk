@@ -216,3 +216,73 @@ for(const review of [true,false]){
   const tree=D.local({review,rows:[...body.slice(0,1),reviewRows[3],observation],figures:[],sections:[],title:'Daylight'});
   assert(!tree.children.flatMap(n=>n.children).some(n=>n.role==='gap'&&n.quote===observation.text));
 }
+
+// Central questions should retain the comparison, endpoint and design. These
+// examples deliberately use different topics from the journal-layout fixtures.
+const protocolTest=central('Effects of outdoor breaks on attention in pupils: a study protocol for a randomized trial',
+  'Our aim is to determine whether outdoor breaks improve attention in pupils compared with indoor breaks.');
+assert.equal(protocolTest.text,'How will the trial compare outdoor breaks with indoor breaks in terms of attention in pupils?');
+assert.equal(protocolTest.page,2);
+assert.equal(protocolTest.sources[0].page,1);
+assert.equal(central('Reading programmes for children: a protocol for a systematic review',
+  'The objective is to compare the effectiveness of different reading programmes in improving vocabulary and fluency in this population.').text,
+  'How will the review compare reading programmes for children in terms of vocabulary and fluency?');
+assert.equal(central('Effect of travel time on attendance: a prospective cohort study').text,
+  'What is the association between travel time and attendance?');
+const uncertainTitle='Thermal stress reduces signal strength and increases background noise';
+assert.equal(Q.resolve({title:uncertainTitle,titleConfirmed:true,gaps:[{role:'gap',text:'The effects of temperature remain unclear.'}]}).text,
+  'Does thermal stress reduce signal strength and increase background noise?');
+assert.equal(central('Rehabilitation and sleep: a commentary').text,'How does the commentary relate rehabilitation to sleep?');
+const caseTitle='Bracing in the treatment of hand injuries: a case report';
+const caseGap={page:1,role:'gap',text:'For hand injuries it is unclear whether bracing affects dexterity.'};
+const caseQuestion=Q.resolve({title:caseTitle,rows:[{page:1,text:caseTitle}],gaps:[{...caseGap,quote:caseGap.text}]});
+assert.match(caseQuestion.text,/case report show about dexterity with bracing/i);
+assert.equal(caseQuestion.sources[0].quote,caseGap.text);
+assert.doesNotMatch(caseQuestion.text,/effective|prevent|improve/);
+const detailedTest=central('Does insulation affect house temperature?',
+  'The purpose of this pilot study was to analyze the effects of insulation on house temperature during winter compared with single and double glazing.');
+assert.match(detailedTest.text,/single and double glazing.+insulation during winter.+house temperature/i);
+assert.equal(detailedTest.page,2);
+const measurement=central('Ultrasound monitoring of water filtration in alpine stations',
+  'We evaluated the ability of ultrasound to measure salinity and detect contaminants during water filtration.');
+assert.match(measurement.text,/measure salinity and detect contaminants during water filtration in alpine stations/);
+assert.equal(measurement.sources[0].page,1);
+const forecasting=central('Predicting changes in wind speed using weather records',
+  'Our objective was to evaluate the use of data from inland stations vs. coastal stations to improve prediction models for changes in wind speed during a 12-month period.');
+assert.match(forecasting.text,/inland stations and coastal stations.+changes in wind speed during a 12-month period/);
+const abbreviationTitle='Predicting crop yields using DRI';
+const abbreviationRows=[{page:1,text:abbreviationTitle},{page:2,text:'We used the drought risk index (DRI) to describe local conditions.'}];
+const expandedQuestion=Q.resolve({title:abbreviationTitle,rows:abbreviationRows});
+assert.match(expandedQuestion.text,/drought risk index/);
+assert.deepEqual(expandedQuestion.sources,[{page:2,quote:'drought risk index (DRI)',check:'source'}]);
+assert.equal(Q.resolve({title:abbreviationTitle,rows:[...abbreviationRows,{page:2,text:'The daily rainfall index (DRI) was also measured.'}]}).text,
+  'Can DRI predict crop yields?');
+assert.equal(central('A wireless testbench for low power radios','This paper describes the setup and calibration of the radios.').text,
+  'How is a wireless testbench designed and calibrated for low power radios?');
+assert.match(central('ABC v2.0: a toolkit to support mapping',
+  'This paper describes ABC and illustrates its capabilities using examples, including the analysis of roads and rivers.').text,/ABC v2.0.+analysis of roads and rivers/);
+const scopeTitle='Imaging findings after exposure: changes in leaves and roots';
+const scopeSentence='This review describes early and late changes seen on imaging in leaves, stems, and roots.';
+const scopedQuestion=Q.resolve({title:scopeTitle,rows:[{page:1,text:scopeTitle},{page:2,text:scopeSentence}]});
+assert.equal(scopedQuestion.quote,scopeSentence);
+assert.equal(scopedQuestion.sources[0].quote,scopeTitle);
+assert.match(scopedQuestion.text,/leaves, stems, and roots/);
+assert.doesNotMatch(Q.resolve({title:scopeTitle,rows:[{page:1,text:scopeTitle},{page:8,text:scopeSentence}]}).text,/stems/);
+const simulated=central('Effects of wind and solar radiation on failures: a computational study',
+  'We used a weather model to examine the effects of wind and solar radiation on heat- and stress-induced failures.');
+assert.match(simulated.text,/In the model.+heat- and stress-induced failures/);
+const approved=Q.resolve({title:uncertainTitle,rows:abbreviationRows,checked:{en:'Can DRI predict crop yields?',zh:'该指标能否预测作物产量？'}});
+assert.equal(approved.text,'Can DRI predict crop yields?');
+assert.equal(approved.zh,'该指标能否预测作物产量？');
+console.log('PASS study design, context, comparator, measurement and source-based abbreviation handling.');
+
+const interventionTitle='Effects of Morning Exercise on Blood Pressure in Older Adults';
+const interventionGoal='The purpose of this study was to test if morning exercise affects blood pressure measured over 24 hours.';
+const trialQuestion=Q.resolve({title:interventionTitle,rows:[{page:1,text:interventionTitle}],aims:[{role:'aim',text:interventionGoal,quote:interventionGoal,page:2}]});
+assert.match(trialQuestion.text,/^Does morning exercise affect blood pressure measured over 24 hours in older adults\?/i);
+assert.equal(trialQuestion.page,2);
+assert.equal(trialQuestion.sources[0].page,1);
+const modelTitle='Pruning: A Simple Way to Prevent Decision Trees from Overfitting';
+assert.match(Q.resolve({title:modelTitle,rows:[{page:1,text:modelTitle}]}).text,/^How can Pruning prevent decision trees from overfitting\?$/i);
+const paired='We systematically compare sampling and integration for estimating variance.';
+assert.match(Q.resolve({rows:[],aims:[{text:paired,quote:paired,page:2}]}).text,/^How do sampling and integration compare for estimating variance\?/i);

@@ -15,13 +15,13 @@ const samples=[
 ].filter(s=>s.file);
 if(process.env.READER_MAP_CORPUS){
   const corpus=[
-    ['PMC11634064',/pharyngeal neuronal mechanisms.*sour taste.*Drosophila melanogaster\?/i],
+    ['PMC11634064',/pharyngeal neuronal mechanisms.*attractive acid taste.*Drosophila melanogaster\?/i],
     ['PMC11704610',/single-cell RNA sequencing algorithms.*single-molecule RNA imaging.*estimating changes in transcriptional noise\?/i],
-    ['PMC11660854',/effect.*active break intervention.*nonspecific low back pain among young people\?/i],
+    ['PMC11660854',/effective.*active break program.*young people.*low back pain.*disability/i],
     ['aps-beam',/用虚源法.*广义抛物光束的近场传输？/,'zh'],
     ['PMC11686177',/polymer membrane.*improve hole extraction and ion blocking.*solar cells\?/i],
-    ['PMC8692484',/optical coherence tomography.*monitor.*ablation/i],
-    ['PMC8692591',/activity patterns.*predict changes in glycemic control.*prediabetes\?/i]
+    ['PMC8692484',/optical coherence tomography.*wall thickness.*transmurality.*ablation.*swine/i],
+    ['PMC8692591',/waist.*wrist.*predicting changes in glycemic control.*prediabetes.*6-month/i]
   ];
   for(const [id,question,lang='en'] of corpus){
     samples.push({file:path.join(process.env.READER_MAP_CORPUS,id+'.pdf'),figure:1,question,lang,corpus:id});

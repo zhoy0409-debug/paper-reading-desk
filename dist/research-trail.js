@@ -2,6 +2,7 @@
 (() => {
   'use strict';
   const map=typeof module==='object'&&module.exports?require('./reading-map-data.js'):globalThis.ReadingMapData;
+  const intent=typeof module==='object'&&module.exports?require('./research-intent.js'):globalThis.ResearchIntent;
   const priorCue=/\b(?:(?:previous|prior|earlier|recent) (?:studies|work|research|evidence|reports?)|(?:several|some|multiple|other) studies (?:have|in the literature)|previously (?:identified|demonstrated|shown|reported|established)|has been shown|have shown|widely used|first (?:described|reported)|originally (?:developed|identified)|well[- ]established|commonly used)\b|前人|先前|已有研究|既往|早期研究/i;
   const reported=/\b(?:we (?:(?:have|also|then|first|\w+ly) )*(?:show(?:ed|n)?|demonstrate[ds]?|found|find|observed|identified|introduce[ds]?|propose[ds]?|present(?:ed)?|report(?:ed)?|disclose[ds]?|developed|conclude[ds]?)|(?:our|these|the experimental) (?:findings|results|data|analyses) (?:show|suggest|demonstrate|indicate|reveal|imply)(?:ed)?|(?:this|our) (?:study|paper|work) (?:identifies|demonstrates?|demonstrated|shows|introduces|proposes|reports|presents|reveals|provides evidence))\b|本文(?:提出|发展|建立|推导)|我们(?:发现|提出|观察到)|结果(?:表明|显示)/i;
   const intro=/^(?:introduction|background|related work|引言|背景)$/i;
@@ -57,32 +58,54 @@
     }
     return selected;
   }
-  // Prefer an explicit author statement. Keep the original language and
-  // qualification, including null findings, rather than rephrasing a result.
+  // "We introduce" describes a contribution, not necessarily evidence that it works.
+  // Keep the original author sentence (including negation and qualifications).
+  const artifact=/\b(?:we (?:(?:also|here|have|further|first|now) )*(?:introduce[ds]?|propose[ds]?|present(?:ed)?|develop(?:ed)?|describe[ds]?|release[ds]?|report the development)|(?:this|our) (?:paper|work|study) (?:describes|introduces|proposes|presents|provides (?:an?|the) (?:new |novel )?(?:tool|method|framework|resource|data ?set)))\b|(?:本文|本研究|我们)(?:提出|发展|建立|推导|开发)/i;
+  const resource=/\b(?:(?:this|our|the) (?:[\w-]+ ){0,3}(?:data ?set|data resource|software|toolkit|package) (?:includes|contains|provides|represents|offers)|the resulting (?:[\w-]+ ){0,2}(?:model|tool|system|framework)s? (?:allows?|enables?))\b/i;
+  const outcome=/\b(?:(?:(?:results?|findings)(?: (?:of|from) (?:[\w-]+ ){1,7}[\w-]+)?|data|analys[ei]s|experiments?|tests?|studies|models?) (?:also |further )?(?:show(?:ed|s)?|suggest(?:ed|s)?|demonstrate[ds]?|indicate[ds]?|reveal(?:ed|s)?|impl(?:y|ies|ied)|confirm(?:ed|s)?)|(?:was|were) (?:found|observed|detected)|we (?:recovered|present(?:ed)? evidence|did not (?:detect|find|observe|identify))|(?:and|but) (?:we )?(?:found|showed|demonstrated) that|(?:was|were) (?:an? )?(?:independent|significant) predictor)\b|结果(?:显示|表明|提示)|我们(?:发现|观察到)/i;
+  // Unlabelled abstracts often change from a description of the design to a
+  // plain past-tense measurement. Only consider that pattern after the design.
+  const measured=/\b(?:induced|yielded|outperformed|increased|decreased|improved|reduced|achieve[ds]?|retain(?:ed|s)?)\b|(?:was|were) (?:significantly |highly )?(?:accurate|reliable|associated with|higher|lower|greater|smaller|faster|slower)\b|^using .{6,300}\bit has been (?:shown|proven) that\b/i;
+  const notCurrent=/\b(?:previously|(?:previous|prior|earlier|recent|other|published|existing) (?:work|studies|study|research|reports?|experiments?|analys[ei]s|findings|results?)|(?:some|many|several|multiple|past) studies|expected (?:results?|outcomes?)|we (?:will|expect|anticipate|predict|hypothesi[sz]ed?|propose that)|plan to|this section|reviewer|the authors should|the manuscript)\b|\bet al\.|既往|此前研究|计划开展|预期结果/i;
   function contribution(passages,book){
-    let best=null,rank=0;
+    let best=null,rank=0,afterDesign=false;
     for(const s of passages){
-      const t=s.text;
+      const t=s.text,part=s.part||'';
       const abstract=/^(?:abstract|摘要)$/i.test(s.section);
       const conclusion=/^(?:conclusions?|结论)$/i.test(s.section);
+      const results=/^(?:results?(?: and discussion)?|结果)$/i.test(s.section);
       const unmarked=s.page===1&&!s.section;
-      if(!abstract&&!conclusion&&!(s.page<=3&&/^(?:|body|introduction|background|results?)$/i.test(s.section)))continue;
-      if(!legible(t)||detached.test(t)||ownPrior.test(t)||openQuestion(t)||/^(?:methods?|background|introduction|方法|背景)/i.test(s.part||''))continue;
-      if(/\b(?:previous(?:ly)?|prior studies|earlier work|recent studies|expected outcomes?|we will|we expect|plan to|this section|reviewer|the authors should|the manuscript|et al\.)|既往|计划开展/i.test(t))continue;
-      const stated=s.page<=3&&/^(?:conclusions?|结论)(?:[:：]|\s+[A-Z])/i.test(t);
+      const summary=abstract||conclusion||unmarked;
+      const introduction=intro.test(s.section);
+      if(!summary&&!results&&!introduction&&!(s.page<=3&&/^(?:|body)$/i.test(s.section)))continue;
+      if(!summary||/^(?:background|背景)$/i.test(part))afterDesign=false;
+      if(!legible(t)||journalHeader.test(t)||detached.test(t)||ownPrior.test(t)||notCurrent.test(t)||/[?？]$/.test(t))continue;
+      const method=artifact.test(t)||resource.test(t);
+      const design=/\b(?:in (?:this|the present) (?:study|paper|work),? we|we (?:used|conducted|examined|compared|assessed|evaluated|tested|recruited|analy[sz]ed)|(?:was|were|are) (?:investigated|compared|tested)|(?:this|our) study aim(?:s|ed)?)\b/i.test(t);
+      const contextual=((abstract||unmarked)&&afterDesign)||results||/^(?:results?|findings|结果)$/i.test(part);
+      if((abstract||unmarked)&&(design||method||/^(?:methods?|方法)/i.test(part)))afterDesign=true;
+      if(/^(?:methods?|background|introduction|方法|背景)/i.test(part)||
+        /^(?:methods?|objectives?|aims?|purpose|background|方法|目的|背景)\s*[:：]/i.test(t)||openQuestion(t))continue;
+      if(/\b(?:we (?:aim(?:ed)?|intend(?:ed)?|sought|set out) to|(?:aim|goal|objective|purpose) of (?:this|our|the present) (?:study|work|paper))\b|^(?:本文|本研究)旨在/i.test(t))continue;
+      const stated=/^(?:conclusions?|in conclusion,|结论)(?:[:：]|\s+[A-Z])/i.test(t);
       const main=/^(?:our (?:results|findings|study)|collectively|in summary|taken together|overall|本研究|综上)/i.test(t);
-      const observed=/\b(?:were (?:found|observed)|was observed|(?:results?|analyses|data|studies) (?:suggest|showed|revealed|indicate)|(?:we|our study) (?:have )?developed|(?:the|this) dataset represents|the results (?:indicate|imply|show)|we recovered|this paper describes)\b/i.test(t);
-      const results=/^(?:results?|findings|结果)(?:[:：]|\s+[A-Z])/i.test(t);
-      // In introductions, "these findings" almost always refers to other work.
-      const authors=/\b(?:we|our (?:results|data|study)|this (?:study|paper|work))\b|本研究|我们/.test(t.toLowerCase());
-      const direct=reported.test(t)&&(abstract||conclusion||unmarked||authors||s.part==='results');
-      // The past tense in an introduction can describe an earlier study by
-      // the same authors, even when its citation lands in the next sentence.
-      if(intro.test(s.section)&&/^we (?:have )?reported\b/i.test(t))continue;
-      const synthesis=main&&observed&&(abstract||conclusion);
-      const score=synthesis?8:stated?6:direct?main?7:5:results?4:observed&&(abstract||conclusion||unmarked)?3:0;
+      const labelled=/^(?:results?|findings|结果)(?:[:：]|\s+[A-Z])/i.test(t);
+      const authors=/\b(?:we|our (?:results|data|study)|this (?:study|paper|work))\b|本研究|我们/i.test(t);
+      // In an introduction "these findings" usually belongs to someone else.
+      if((!summary&&!results&&!authors)||(introduction&&/^we (?:have )?reported\b/i.test(t)))continue;
+      if(introduction&&s.page>3&&!/^(?:here[, ]+)?we (?:demonstrated|showed|found|observed) that\b/i.test(t))continue;
+      if(!contextual&&!authors&&/^(?:studies|experiments|research|clinical trials)\b/i.test(t))continue;
+      const observed=outcome.test(t);
+      const direct=!method&&reported.test(t);
+      const effect=contextual&&!method&&!design&&!/\b(?:should|would|could|might|will|expected|to determine|to assess|whether)\b/i.test(t)&&measured.test(t);
+      const finding=observed||direct||effect||(!method&&!design&&(stated||labelled));
+      if(!finding&&!method)continue;
+      // Explicit findings outrank a description of the tool, model or dataset.
+      // A summary of the study outranks an isolated detail from the results.
+      const score=!finding?(summary?2:1):
+        (summary?5:0)+(summary&&main?4:stated?2:labelled?1:0)+(observed?5:direct?4:effect?3:2);
       if(score<=rank||cited(s,book).length)continue;
-      best=evidence(s);rank=score;
+      best={...evidence(s),kind:finding?'finding':'contribution'};rank=score;
     }
     return best;
   }
@@ -105,11 +128,11 @@
       if(!passage.page)continue;
       byFigure.push({...evidence(passage),parts:passage.parts,shared:passage.shared,figure:f.id,label:f.label,kind:body?'body':'caption'});
     }
-    const gaps=background.filter(n=>['gap','challenge','translationBarrier'].includes(n.role)).map(n=>({...n,refs:cited(n,citations)}));
+    const gaps=background.filter(n=>['gap','challenge','translationBarrier','localGap','futureGap','rationale'].includes(n.role)).map(n=>({...n,refs:cited(n,citations)}));
     const seen=new Set(gaps.map(n=>n.quote||n.text));
     for(const s of front){
       if(gaps.length>=2)break;
-      if(!seen.has(s.text)&&openQuestion(s.text)&&!detached.test(s.text)&&!map.methodsOrFindings(s)&&!map.isPurpose(s.text)&&
+      if(!seen.has(s.text)&&openQuestion(s.text)&&!intent.negativeResult(s.text)&&!detached.test(s.text)&&!map.methodsOrFindings(s)&&!map.isPurpose(s.text)&&
          !(future.test(s.text)&&!intro.test(s.section))){
         gaps.push({...evidence(s),refs:cited(s,citations)});seen.add(s.text);
       }

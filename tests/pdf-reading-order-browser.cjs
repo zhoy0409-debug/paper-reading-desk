@@ -6,7 +6,7 @@ const line=(x,y,s)=>`BT /R 10 Tf ${x} ${y} Td (${s}) Tj ET`;
 const left=['Left A. Light reached the prism.','Left B. The beam changed direction.','Left C. The screen recorded its position.'];
 const right=['Right A. The pressure was recorded.','Right B. The gauge stayed level.','Right C. The reading was repeated.'];
 
-function paper(metadataTitle='Gauge response at 3Ã— magnification',coverOnly=false){
+function paper(metadataTitle='Gauge response at 3Ã— magnification',coverOnly=false,heading=[]){
   const pages=[[line(45,754,'Gauge response at 3\\327 magnification'),line(45,735,'1. Introduction'),
     line(440,765,'References'),line(45,710,'Two instruments were compared.')]];
   for(const interleaved of [true,false]){
@@ -29,6 +29,7 @@ function paper(metadataTitle='Gauge response at 3Ã— magnification',coverOnly=
     'q 2 w 45 490 220 120 re S Q',line(45,470,'Figure 2. Second gauge reading.'),
     line(45,425,'5. Measurement precision'),line(45,400,'Both meters recorded the same shift.')]);
   if(coverOnly)pages.splice(1);
+  if(heading.length)pages[0]=[...heading,line(45,602,'1. Introduction'),line(45,574,'Two instruments were compared.')];
   const objects=['<< /Type /Catalog /Pages 2 0 R >>','','<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'];
   const kids=[];
   for(const page of pages){
@@ -99,6 +100,16 @@ function paper(metadataTitle='Gauge response at 3Ã— magnification',coverOnly=
     await page.locator('input[id$="-main"]').first().setInputFiles(paper(unconfirmed,true).file);
     await page.waitForFunction(()=>window.indexResult,null,{timeout:30000});
     assert.equal(await page.evaluate(()=>indexResult.title),unconfirmed);
+    // Neither a publisher's article category nor a production filename
+    // should obscure the printed heading. A symbol can enlarge line two.
+    const titleLines=['BT /R 16 Tf 45 695 Td (A new design for the) Tj ET',
+      'BT /R 16.7 Tf 45 676 Td (Measurement of Light Intensity) Tj ET'];
+    for(const metadata of ['Research article, J Instrument Design','sample052.dvi','']){
+      await page.evaluate(()=>{window.indexResult=null;});
+      await page.locator('input[id$="-main"]').first().setInputFiles(paper(metadata,true,titleLines).file);
+      await page.waitForFunction(()=>window.indexResult,null,{timeout:30000});
+      assert.equal(await page.evaluate(()=>indexResult.title),'A new design for the Measurement of Light Intensity');
+    }
     assert.deepEqual(errors,[]);
     console.log('83 PDF pages, 2340 consecutive observations, both column encodings, skipped numbering and a linked final figure passed.');
   }finally{await browser.close()}

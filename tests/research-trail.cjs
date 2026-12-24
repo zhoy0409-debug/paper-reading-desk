@@ -140,6 +140,44 @@ const {data:oldAim,passages:untagged}=read('Light levels',[
 ]);
 assert.match(untagged[0].text,/150 different/);
 assert.equal(oldAim.aims.length,0);
+
+// A contextual rationale, a future question, and an empirical null result
+// should not be presented as the same kind of gap.
+const gapsOnly=read('Optical response of monitoring devices',[
+  'Introduction','Earlier algorithms for estimating current have not yet been properly validated in independent laboratories.',
+  'Results','In conclusion, there is no direct connection between the color of the device and its sensitivity.'
+]).data;
+assert.equal(gapsOnly.gaps.length,1);
+assert.match(gapsOnly.gaps[0].text,/not yet been properly validated/);
+const unknown=read('Optical response of monitoring devices',[
+  'Abstract','In conclusion, there is no direct connection between the measurement location and the error.',
+  'There were no adverse events in the observation period.'
+]).data;
+assert.deepEqual(unknown.gaps,[]);
+const qualified=read('Projection techniques for optical sensors',[
+  'Introduction','Although studies have investigated the two signals, the signals were measured in isolation.',
+  'Results',{page:4,text:'To examine the role of optical sensors in projection accuracy, we changed the measurement location.'}
+]).data;
+assert.equal(qualified.gaps[0]?.role,'rationale');
+assert.equal(qualified.aims[0]?.role,'subAim');
+assert.equal(qualified.aims[0]?.page,4);
+assert.doesNotMatch(qualified.aims[0].text,/we changed/);
+assert.match(qualified.aims[0].quote,/we changed/);
+const note=read('A review summary with commentary',[
+  'Abstract','The aim of this review was to test a method of optical measurement.',
+  'The aim of this commentary is to discuss the implications for safety and reliability.'
+],true).data;
+assert.match(note.core.quote,/this commentary/);
+assert(!note.aims.some(a=>a.quote.includes('this review')));
+const objectives=read('Analysis of optical signals in star clusters',[
+  'Abstract','Preliminary studies are neither fast nor accurate relative to numerical calculations.',
+  'We aim to accelerate numerical approximations by removing the need to solve equations.',
+  'We also wish to make such approximations more accurate by refining the numerical coefficients.',
+  'Introduction','The aim of this work is to solve both of these problems, in three steps: 1.'
+]).data;
+assert.match(objectives.aims[0].text,/accelerate/);
+assert.match(objectives.aims[1].text,/more accurate/);
+assert(!objectives.aims.some(a=>/both of these/.test(a.text)));
 const target={title:'Optical response to patterned light',identifier:'doi:10.1234/study.9'};
 const work={id:'https://openalex.org/W123',title:target.title,doi:'https://doi.org/10.1234/study.9',publication_year:2020};
 (async()=>{
