@@ -69,11 +69,20 @@
   border:1px solid var(--line-strong);border-radius:8px;padding:5px 10px;background:#fff;color:var(--ink);font:550 13px/1.5 var(--sans);cursor:pointer}
 .mm-trail-toggle:hover,.research-trail button:hover{border-color:var(--link);color:var(--link)}
 .mm-trail-open :is(.mm-status,.mm-which,.mm-tools,.mm-ai),.mm [hidden].mm-body,.mm [hidden].mm-trail-pane{display:none}
-.mm-trail-pane{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
-.research-trail{max-width:78ch;margin:0 auto;padding:18px clamp(14px,3vw,34px) 48px;overflow-wrap:anywhere;color:var(--ink)}
+.mm-trail-pane{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.trail-nav{display:flex;align-items:center;justify-content:safe center;gap:4px;flex:none;overflow-x:auto;padding:6px 12px;border-bottom:1px solid var(--line);scrollbar-width:thin}
+.trail-nav button{white-space:nowrap;flex:none;min-height:34px;padding:4px 10px;color:var(--muted);background:transparent;border:0;border-radius:7px;font:550 13px/1.4 var(--sans);cursor:pointer}
+.trail-nav button[aria-current],.trail-nav button:hover{background:var(--surface-2);color:var(--link)}
+.trail-nav button[aria-current]{box-shadow:inset 0 -2px var(--link)}
+.research-trail{width:100%;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:18px max(14px,calc((100% - 70ch)/2)) 48px;overflow-wrap:anywhere;color:var(--ink)}
+.research-trail :is(section,h2)[tabindex="-1"]:focus{outline:none}
+.research-trail>article{border-left-color:var(--link)}
+@media(max-width:600px){.trail-nav{padding:4px;gap:1px;flex-wrap:wrap}.trail-nav button{min-height:33px;padding:3px 6px;font-size:12px}}
 .research-trail h2,.research-trail h3,.research-trail h4{margin:0;font-family:var(--sans);line-height:1.4}
 .research-trail h2,.research-trail h4{font-size:14px}.research-trail h3{font-size:17px}
 .research-trail>article{font-weight:600}
+.trail-origin{margin-top:6px;font-weight:400}
+.trail-origin blockquote{margin:6px 0;padding:10px 12px;border-radius:7px;background:var(--surface-2);font:400 14px/1.6 var(--sans);user-select:text}
 .trail-section{border-top:1px solid var(--line);padding:17px 0}
 .trail-section:first-child{border:0}.trail-section h4{margin-top:12px}
 .trail-section>small,.trail-section>p,.trail-actions small{font:400 13px/1.6 var(--sans);color:var(--muted)}

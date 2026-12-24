@@ -38,6 +38,20 @@
         for(const part of item.parts)actions.append(pageButton(part.page,part.locateText||part.text));
       }else if(item.page&&item.quote)actions.append(pageButton(item.page,item.quote));
       if(item.kind==='caption')actions.append(ui('small','图注','Caption'));
+      if(item===q&&item.quote&&item.quote!==item.text){
+        const support=element('details','trail-origin');
+        const title=item.quote===paper.title;
+        support.append(title?ui('summary','依据论文题名提炼 · 查看题名','Based on the title · View title'):
+          ui('summary','查看提问依据','View the wording behind this question'));
+        for(const part of [item,...(item.sources||[])]){
+          if(!part.quote)continue;
+          const quote=element('blockquote');
+          quote.textContent=part.quote;
+          support.append(quote);
+          if(part!==item&&part.page)support.append(pageButton(part.page,part.quote));
+        }
+        card.append(support);
+      }
       if(item.shared)actions.append(ui('small','正文同时讨论多张图','Passage discusses multiple figures'));
       if(item.refs?.length){
         const refs=element('details','trail-references');
@@ -63,7 +77,8 @@
       });
       parent.append(more);
     }
-    const q=paper.centralQuestion;
+    const q=paper.centralQuestion,plan=data.genre==='protocol';
+    review=data.genre?data.genre==='review':review;
     if(q&&!q.unresolved){
       const heading=ui('h2','核心科学问题','Central research question');host.append(heading);
       passage(host,q);
@@ -73,12 +88,15 @@
     if(data.prior.length)passages(prior,data.prior);
     else prior.append(ui('p','正文中暂未定位到有明确出处的前人工作。','No attributable account of prior work was located in the text.'));
     if(data.gaps.length)passages(section('gap','当时还有什么问题','What remained open'),data.gaps);
-    const advances=section('contribution',review?'这篇综述梳理了什么':'本文推进了什么',review?'What this review synthesizes':'What this paper adds');
+    if(data.aims?.length&&!plan&&!review)passages(section('aim','作者要回答什么','Study objectives'),data.aims,1);
+    const advances=section('contribution',plan?'研究方案计划怎么做':review?'这篇综述梳理了什么':'本文推进了什么',plan?'What the study plans to do':review?'What this review synthesizes':'What this paper adds');
+    if(plan)advances.append(ui('small','本文为研究方案，以下内容描述拟开展的工作。','This protocol describes planned work.'));
     if(data.core)passage(advances,data.core);
+    if((plan||review)&&data.aims?.length)passages(advances,data.aims,1);
     if(data.figures.length){
-      advances.append(ui('h4',review?'综述中的图与出处':'对应的图与出处',review?'Figures in the review':'Figures and source passages'));
+      advances.append(ui('h4',plan?'方案中的图与出处':review?'综述中的图与出处':'对应的图与出处',plan?'Figures in the protocol':review?'Figures in the review':'Figures and source passages'));
       passages(advances,data.figures,2);
-    }else if(!data.core)advances.append(ui('p','暂未定位到能核对的结论或图注。','No verifiable conclusion or caption was located.'));
+    }else if(!data.core)advances.append(ui('p',plan?'暂未定位到能核对的方案目标或图注。':'暂未定位到能核对的结论或图注。',plan?'No verifiable objective or caption was located.':'No verifiable conclusion or caption was located.'));
 
     const later=section('citing','哪些论文引用了本文','Which papers cite this work');
     const note=ui('p','查询时只发送本文题名或标识符至 OpenAlex，必要时查询 Europe PMC。','Lookup sends only the title or identifier to OpenAlex and, when needed, Europe PMC.');
@@ -140,7 +158,39 @@
       }
     }
     later.append(note,choices,list,status,lookup);
-    return {destroy(){controller.abort();host.remove()}};
+    // Jump only to sections that are present. Keep navigation outside the
+    // scroll area so source highlights and the first lines stay visible.
+    const nav=element('nav','trail-nav'),sections=[];
+    nav.setAttribute('aria-label',ReaderLanguage.choose('文献脉络导航','Research trail sections'));
+    const links=[
+      ['question','问题','Question'],['prior','前人研究','Prior work'],['gap','缺口','Gap'],
+      ['aim','目的','Aims'],['contribution',plan?'方案':review?'综述':'本文证据',plan?'Plan':review?'Synthesis':'Evidence'],
+      ['citing','后续引用','Citations']
+    ];
+    for(const [key,zh,en] of links){
+      const target=host.querySelector(key==='question'?'h2':'[data-trail="'+key+'"]');
+      if(!target)continue;
+      const jump=action(zh,en,()=>{
+        const offset=target.getBoundingClientRect().top-host.getBoundingClientRect().top;
+        host.scrollTop+=offset-10;
+        target.tabIndex=-1;target.focus({preventScroll:true});
+        highlight();
+      });
+      jump.dataset.jump=key;
+      nav.append(jump);sections.push({target,jump});
+    }
+    function highlight(){
+      const line=host.getBoundingClientRect().top+32;
+      const bottom=host.scrollTop>1&&host.scrollTop+host.clientHeight>=host.scrollHeight-2;
+      const active=(bottom?sections.at(-1):sections.findLast(s=>s.target.getBoundingClientRect().top<=line))||sections[0];
+      for(const s of sections){
+        if(s===active)s.jump.setAttribute('aria-current','location');
+        else s.jump.removeAttribute('aria-current');
+      }
+    }
+    container.prepend(nav);
+    host.addEventListener('scroll',highlight,{passive:true});highlight();
+    return {destroy(){controller.abort();host.remove();nav.remove()}};
   }
   globalThis.ResearchTrailView={mount};
 })();

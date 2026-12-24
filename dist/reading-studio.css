@@ -117,6 +117,12 @@ html:not(.st-loaded) #literaturePane{max-width:1120px;margin:0 auto;padding:clam
 #literaturePane .pl-loaded .pl-figure-target>.pl-reader-top{display:none}
 #literaturePane .pl-figure-loading{max-width:460px;margin:22vh auto 0;padding:0;border:0;background:none;text-align:center}
 #literaturePane .pl-figure-loading h3{font:650 20px/1.4 var(--sans)}
+#literaturePane .pl-figure-loading progress{margin:auto;width:min(330px,90%);height:8px;accent-color:var(--accent)}
+#literaturePane .pl-figure-loading small{font:500 14px/1.5 var(--sans);font-variant-numeric:tabular-nums}
+#literaturePane .pl-quick-source{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin:8px 0}
+#literaturePane .pl-quick-source button{min-height:40px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;color:var(--ink);font:550 14px var(--sans);padding:6px 14px;cursor:pointer}
+#literaturePane .pl-quick-source button:hover{color:var(--link);border-color:currentColor}
+#literaturePane .pl-quick-source [hidden]{display:none}
 #literaturePane :is(.primary,.frw-primary){border-radius:var(--r-s);background:var(--accent);border-color:var(--accent);color:#fff}
 
 /* ---------- Three-part screen ---------- */

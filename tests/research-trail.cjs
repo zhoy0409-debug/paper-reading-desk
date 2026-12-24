@@ -3,6 +3,16 @@ const index=require('../dist/citation-index.js');
 const bibliography=require('../dist/paper-citations.js');
 const order=require('../dist/pdf-reading-order.js');
 const {collect}=require('../dist/research-trail.js');
+globalThis.PaperOutline=require('../dist/paper-outline.js');
+const map=require('../dist/reading-map-data.js');
+{
+  const summary='Collectively, the analyses suggest that both methods underestimate the magnitude of change.';
+  const past={text:'We reported a method to measure the magnitude of change.',page:3,section:'introduction'};
+  const input={passages:[past],overview:[],figures:[]};
+  assert.equal(collect(input).core,null);
+  input.passages.push({text:summary,page:2,section:'abstract'});
+  assert.equal(collect(input).core.quote,summary);
+}
 
 const ref='1 Gray, S. C. A published description of compact optical sensors. Optical J (2018).';
 const rows=['Introduction','References',ref,
@@ -39,6 +49,97 @@ assert.deepEqual(test.prior.map(n=>n.text),[quote,earlier]);
 assert.deepEqual(test.gaps.map(n=>n.quote),[gap]);
 assert.equal(test.figures[0].page,7);
 assert.equal(test.figures[0].kind,'caption');
+
+const unassessed='Although several studies report useful measurements, there has been no comprehensive assessment of optical drift. [2–3]';
+const previous='Earlier work suggests that fiber geometry affects optical readings. [1]';
+const crossSentence=collect({passages:[
+  'For this purpose, this study uses widely used calibration methods [1].',
+  'Implementation This paper describes a package for analyzing optical measurements [2].',
+  'Optical J. 2021; 41(2):e202132 Original Article Gray et al. Introduction Light levels vary [1].',
+  previous+' We selected a calibration procedure based on these observations.',
+  unassessed+' We conducted this analysis to evaluate drift in optical instruments.'
+].map(text=>({text,page:2,section:'introduction'})),citations:book,overview:[],figures:[]});
+assert.deepEqual(crossSentence.prior.map(p=>p.quote),[previous]);
+assert.deepEqual(crossSentence.prior[0].refs.map(r=>r.number),[1]);
+assert.deepEqual(crossSentence.gaps.map(p=>p.quote),[unassessed]);
+assert.deepEqual(crossSentence.gaps[0].refs.map(r=>r.number),[2,3]);
+
+function read(title,source,review=false){
+  const rows=source.map(s=>typeof s==='string'?{text:s,page:1}:s);
+  const passages=map.sentences(rows);
+  const tree=map.local({rows,title,passages,figures:[],sections:[],review});
+  const data=collect({passages,overview:tree.children,review,figures:[],citations:book});
+  return {tree,data,passages};
+}
+const purpose='This work analyzes the effect of ambient heat on the response of optical fibers.';
+const open='How to correct the drift remains an open question because there are no established methods for cold rooms [3].';
+const problem='A range of temperatures can be measured with high accuracy using fiber optic sensors.';
+const result='Conclusions: The new approach did not reduce drift at ambient temperature.';
+const {data:study,passages:lines}=read('Temperature and sensor drift',[
+  'Title and authors', 'ABSTRACT: '+purpose, result,
+  '1 | Introduction', problem, {text:'1',page:1,printedCitations:[{number:'1',prefix:'sensors.'}]},
+  open, {text:'2 | Materials and Methods',page:2},
+  {text:'We examined the marginal probabilities in external software to estimate effective sample size.',page:2},
+  {text:'We compared the two algorithms in an additional calibration check.',page:2}
+]);
+assert.equal(lines[0].text,purpose);
+assert.equal(lines.at(-1).section,'materials and methods');
+assert.deepEqual(study.aims.map(n=>n.quote),[purpose]);
+assert.equal(study.core.quote,result);
+assert.deepEqual(study.gaps.map(n=>n.quote),[open]);
+assert.equal(study.gaps[0].refs[0].number,3);
+assert(!study.prior.some(n=>n.quote===open));
+assert(lines.some(n=>n.text===problem));
+const objective='Objective: This research was designed to investigate the effect of rain on sensor reliability.';
+const {data:labels}=read('Sensor performance',[
+  'Abstract',objective,'Methods: We measured the response at different humidity levels.',
+  'Results: No change was observed in the optical signal.',
+  'Conclusions: Further studies are required to assess the performance under extreme conditions.'
+]);
+assert.equal(labels.aims[0].quote,objective);
+assert.match(labels.core.quote,/No change/);
+assert.equal(labels.gaps.length,0);
+const {data:futureReview,tree:planned}=read('A protocol for a systematic review of sensor drift',[
+  'Abstract','This study intends to compare two competing methods of sensing heat.',
+  'We expect the new sensors to work well in clinical settings.'
+],true);
+assert.equal(futureReview.genre,'protocol');
+assert.match(futureReview.core.quote,/intends/);
+assert.equal(planned.children.find(b=>b.key==='aim').en,'Planned objectives');
+assert(!planned.children.some(b=>b.key==='finding'));
+const {data:survey}=read('A systematic review of devices',[
+  'Abstract', 'Objective: This paper aims to review the use of medical sensors in older adults.',
+  'WHAT ARE THE MAIN RESULTS OF THE REVIEW?'
+]);
+assert.equal(survey.genre,'review');
+assert.match(survey.core.quote,/aims to review/);
+assert(!survey.aims.length);
+const {data:chinese}=read('角度与波长',[
+  '摘要', '目的：分析不同角度下反射光波长的变化趋势。',
+  '结果显示，两组材料的反射光波长变化趋势不同。',
+  '引言','目前尚不清楚不同介质是否会改变反射光的波长。'
+]);
+assert.equal(chinese.aims[0].quote,'目的：分析不同角度下反射光波长的变化趋势。');
+assert.match(chinese.core.quote,/结果显示/);
+assert.equal(chinese.gaps.length,1);
+const {data:cnPrint,tree:cnMap}=read('光束与能量',[
+  '(2024 年 1 月 1 日收到)', '为深入理解光束能量在近场范围内的分布, 本',
+  '文建立了新的传输模型.', '关键词：光束','1 引 言',
+  '此前研究已比较两种模型在短距离的预测结果 [1].',
+  '长距离下的能量传播规律较为复杂, 过去对它的研究相对较少.',
+  '2 | Methods','We investigated a separate calibration procedure using a secondary sensor.'
+]);
+assert.match(cnMap.children.find(b=>b.key==='aim').children[0].text,/^深入理解/);
+assert.equal(cnPrint.aims.length,0,'the same quote is already on the contribution card');
+assert.match(cnPrint.core.quote,/本文建立/);
+assert.equal(cnPrint.prior[0].refs[0].number,1);
+assert.equal(cnPrint.gaps.length,1);
+const {data:oldAim,passages:untagged}=read('Light levels',[
+  'At exposure, Gray and colleagues observed output at','150','different wavelengths in total.',
+  'Introduction','The goal of previous studies was to compare heat with ambient light [1].'
+]);
+assert.match(untagged[0].text,/150 different/);
+assert.equal(oldAim.aims.length,0);
 const target={title:'Optical response to patterned light',identifier:'doi:10.1234/study.9'};
 const work={id:'https://openalex.org/W123',title:target.title,doi:'https://doi.org/10.1234/study.9',publication_year:2020};
 (async()=>{

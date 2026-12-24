@@ -1,6 +1,6 @@
 # 文献精读
 
-[打开中文版](https://zhoy0409-debug.github.io/paper-reading-desk/read/?lang=zh) · [下载 Windows 便携版](https://github.com/zhoy0409-debug/paper-reading-desk/releases/latest/download/Reading-Desk-Windows-x64.zip) · [English](README.md)
+[打开中文版](https://zhoy0409-debug.github.io/paper-reading-desk/read/?lang=zh) · [下载 Windows 便携版](https://github.com/zhoy0409-debug/paper-reading-desk/releases/download/v0.4.27/Reading-Desk-Windows-x64.exe) · [English](README.md)
 
 把上面的「打开中文版」分享给同学即可直接使用，无需 GitHub 账号。新版发布后，刷新同一网址即可打开新版。
 
@@ -187,16 +187,16 @@ flowchart TD
 
 | 功能 | 网页版 | Windows x64 便携版 |
 | --- | --- | --- |
-| 开始阅读 | 打开网页即可，免安装、免账号 | 完整解压 ZIP，双击 `start.cmd`。已包含 Python |
+| 开始阅读 | 打开网页即可，免安装、免账号 | 双击 `Reading-Desk-Windows-x64.exe`，阅读时保留启动窗口。已包含 Python |
 | 中文或英文图谱、小图特写、PNG 和 PPTX 导出、原文导读 | 支持 | 支持 |
 | 公开文献检索 | Crossref、Europe PMC，支持 PMID 精确检索 | PubMed、Crossref |
 | 沿用自己的 AI 网页 | 复制问题和原文，可打开 ChatGPT、DeepSeek、Claude 或 Gemini | 同样支持 |
 | 在阅读器内提问 | 原文导读，或使用自己的 DeepSeek、通义千问（北京）API Key | 同样支持，也可使用本机的 Ollama 或已登录的 Codex CLI |
-| 获得新版 | 重新打开或刷新网页 | 点语言切换旁的「版本更新」，选择「下载安装」，完成后点「重启并应用」。旧版缺少此按钮时，关闭旧版并把最新 ZIP 解压到新文件夹，双击 `start.cmd` 打开 |
+| 获得新版 | 重新打开或刷新网页 | 点「版本更新」，选「下载安装」，完成后点「重启并应用」 |
 
 打开「划词追问」，在「回答方式」选 DeepSeek 或通义千问。在「使用自己的 API Key」里填入对应服务商的 Key，点「使用此 Key」。核对选段，勾选发送确认，即可在图旁提问。网页版由浏览器直连服务商，每次请求使用读者自己的模型额度。刷新或关闭标签页会清除网页里的 Key，Windows 版在退出阅读器服务时清除。两版都可以随时点「移除 Key」。
 
-v0.2.2 及更早的便携版需先手动下载新版一次。[Windows 下载](https://github.com/zhoy0409-debug/paper-reading-desk/releases/latest/download/Reading-Desk-Windows-x64.zip) · [发布说明](https://github.com/zhoy0409-debug/paper-reading-desk/releases)
+使用 0.4.26 或更早版本的读者，请先关闭旧版，手动下载并打开一次新版应用。[Windows 下载](https://github.com/zhoy0409-debug/paper-reading-desk/releases/download/v0.4.27/Reading-Desk-Windows-x64.exe) · [发布说明](https://github.com/zhoy0409-debug/paper-reading-desk/releases)
 
 macOS 或 Linux 用户也可用 Python 3.8 或更高版本运行 `python3 preview.py` 启动本机服务。
 

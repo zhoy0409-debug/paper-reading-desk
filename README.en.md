@@ -1,6 +1,6 @@
 # Reading Desk
 
-[Open the reader](https://zhoy0409-debug.github.io/paper-reading-desk/read/?lang=en) · [打开中文阅读器](https://zhoy0409-debug.github.io/paper-reading-desk/read/?lang=zh) · [Download for Windows](https://github.com/zhoy0409-debug/paper-reading-desk/releases/latest/download/Reading-Desk-Windows-x64.zip) · [中文说明](README.zh-CN.md)
+[Open the reader](https://zhoy0409-debug.github.io/paper-reading-desk/read/?lang=en) · [打开中文阅读器](https://zhoy0409-debug.github.io/paper-reading-desk/read/?lang=zh) · [Download for Windows](https://github.com/zhoy0409-debug/paper-reading-desk/releases/download/v0.4.27/Reading-Desk-Windows-x64.exe) · [中文说明](README.zh-CN.md)
 
 Share the reader link above with your group. It opens without a GitHub account. Refresh the same address for the latest published version.
 
@@ -187,16 +187,16 @@ Open the map at the research question or the authors’ statement of focus. Foll
 
 | Capability | Web reader | Portable Windows x64 |
 | --- | --- | --- |
-| Start reading | Open the site. No installation or account required | Extract the ZIP and double-click `start.cmd`. Python is included |
+| Start reading | Open the site. No installation or account required | Double-click `Reading-Desk-Windows-x64.exe` and keep the launcher window open. Python is included |
 | English or Chinese maps, panel focus, PNG and PPTX export, source guide | Included | Included |
 | Public literature search | Crossref, Europe PMC and PubMed lookup by PMID | PubMed and Crossref |
 | Continue in your usual AI chat | Copy the question and excerpts to ChatGPT, DeepSeek, Claude or Gemini | Same options |
 | Answers inside the reader | Source guide, or your own DeepSeek or Qwen (Beijing) API key | Same options, plus Ollama and a signed-in Codex CLI |
-| Get updates | Reopen or refresh the site | Open **Updates** beside the language switch, choose **Download and install**, then **Restart to apply**. If an older copy lacks the button, close it, unzip the latest release into a new folder and run `start.cmd` |
+| Get updates | Reopen or refresh the site | Under **Updates**, choose **Download and install**, then **Restart to apply** |
 
 In **Ask AI**, select **DeepSeek** or **Qwen** under **Answer service**. Enter your key under **Use your own API key**, then choose **Use this key**. Review the excerpts, confirm and send your question. The browser calls the selected provider directly. Each model request uses your own provider account. The web key is cleared on refresh or when the tab closes. In the Windows edition a key entered here lasts until the reader service exits. You can remove it sooner in the same panel.
 
-Users of v0.2.2 or earlier need to download the new edition once. [Download for Windows](https://github.com/zhoy0409-debug/paper-reading-desk/releases/latest/download/Reading-Desk-Windows-x64.zip) · [Release notes](https://github.com/zhoy0409-debug/paper-reading-desk/releases)
+If you use 0.4.26 or earlier, close the reader and open the new Windows application once. [Download for Windows](https://github.com/zhoy0409-debug/paper-reading-desk/releases/download/v0.4.27/Reading-Desk-Windows-x64.exe) · [Release notes](https://github.com/zhoy0409-debug/paper-reading-desk/releases)
 
 On macOS or Linux, the local service can also be run from source with Python 3.8+ and `python3 preview.py`.
 

@@ -1,29 +1,36 @@
 """Exercise staged updates without downloading or running a release."""
 import hashlib
 import io
+import json
 import os
 import sys
 import tempfile
 import threading
 from pathlib import Path
 from unittest.mock import patch
-from zipfile import ZipFile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import portable_update as update
 
 number = "2.4.1"
-def bundle():
-    buf = io.BytesIO()
-    with ZipFile(buf, "w") as z:
-        for name in ("preview.py", "portable_update.py", "dist/index.html", "runtime/python.exe", "VERSION"):
-            z.writestr("Reading-Desk/" + name, number if name=="VERSION" else "test file")
-    return buf.getvalue()
+def stage(command, **kwargs):
+    program, mode, folder = command
+    assert Path(program).read_bytes() == data and mode == "--stage"
+    assert kwargs["check"] and kwargs["timeout"] > 0
+    for name in ("preview.py", "portable_update.py", "dist/index.html", "runtime/python.exe", "VERSION"):
+        f = Path(folder) / name
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(number if name == "VERSION" else "test file", encoding="ascii")
 
-data = bundle()
+data = b"test file" * 200
 asset = {"name": update.ASSET, "state":"uploaded","size":len(data),"digest":"sha256:"+hashlib.sha256(data).hexdigest(),
          "browser_download_url":f"https://github.com/{update.REPO}/releases/download/v{number}/{update.ASSET}"}
-with tempfile.TemporaryDirectory() as directory:
+stable = dict(tag_name="v"+number, draft=False, prerelease=False, assets=[asset])
+feed = [dict(stable, tag_name="v2.3.9"), dict(stable,tag_name="v9.0.0",prerelease=True),
+        dict(stable,tag_name="v3.0.0",draft=True), dict(stable,tag_name="v3.1.0",assets=[]), stable]
+with patch.object(update,"fetch",return_value=io.BytesIO(json.dumps(feed).encode())):
+    assert update.latest() == (number, [asset])
+with tempfile.TemporaryDirectory() as directory, patch.object(update.subprocess,"run",side_effect=stage) as prepare:
     base = Path(directory)
     (base/"portable_launcher.py").touch()
     u = update.Updater(base,base)
@@ -35,6 +42,7 @@ with tempfile.TemporaryDirectory() as directory:
     with patch.object(update,"fetch",return_value=io.BytesIO(data.replace(b"test file",b"test fail"))) as corrupt:
         u.work("install")
     corrupt.assert_called_once()
+    prepare.assert_not_called()
     assert u.status()["phase"]=="error" and not (u.store/"pending").exists()
     dest = u.store / number
     dest.mkdir()
