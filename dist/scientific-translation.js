@@ -434,6 +434,32 @@ export async function translatePassage(original,from,translate,{field='auto'}={}
 // evidence of a null effect.
 function contextualChinese(s,text){
   let t=text.replace(/([\u3400-\u9fff])\s+(?=[\u3400-\u9fff])/gu,'$1');
+  if(/\breceptive (?:language|vocabulary|grammar)\b/i.test(s)){
+    t=t.replace(/(?:接受|接收)(?:性|的)?语言(?:分数|评分|得分)/g,'语言理解得分')
+      .replace(/(?:接受|接收)(?:性|的)?词汇和语法/g,'词汇和语法理解')
+      .replace(/(?:接受|接收)(?:性|的)?词汇/g,'词汇理解').replace(/孩子们语言理解/g,'儿童的语言理解');
+    if(/\bdiffer from T\d+.* to T\d+/i.test(s))t=t.replace(/从(T\d+[^。？]*?)到(T\d+[^。？]*?)不同吗[？?]$/,'从$1到$2是否发生变化？');
+  }
+  if(/\b(?:language support|receptive language|dialogic reading|childcare)\b/i.test(s)){
+    if(/\bcaregivers?\b/i.test(s))t=t.replace(/护理人员|照顾者/g,'照护人员');
+    if(/\bdialogic reading\b/i.test(s))t=t.replace(/对话阅读/g,'对话式阅读').replace(/[,，]\s*用于日常[,，]\s*如/g,'，适用的日常情境包括').replace(/高度结构化的日常情况/g,'高度结构化的日常活动');
+    if(/\bvideo-based training\b/i.test(s))t=t.replace(/调查基于视频的培训的有效性/g,'评估视频培训的效果');
+    if(/\bchildren[’']s outcomes\b/i.test(s))t=t.replace(/儿童结果/g,'儿童的发展表现');
+    t=t.replace(/批评缺乏研究调查/g,'指出，鲜有研究考察');
+    const citation=s.match(/^(?:However, )?([A-Z][\p{L}’-]+) et al\. \((\d{4})\)/u);
+    if(citation)t=t.replace(/^((?:然而[,，]\s*)?)[\u3400-\u9fff]{1,10}等[。.]?\s*[(（]\s*(\d{4})\s*[)）]/,(_,prefix,year)=>year===citation[2]?prefix+citation[1]+' 等（'+year+'）':_);
+    if(/\bL2 acquisition\b/.test(s))t=t.replace(/获得\s*L2/g,'习得第二语言（L2）');
+  }
+  if(/\bclose calls?\b/i.test(s)&&/\b(?:acoustic|seasonal|individual traits|species|fGCM)\b/i.test(s))
+    t=t.replace(/近距离通话率/g,'近距离联络叫声的鸣叫速率').replace(/近距离通话/g,'近距离联络叫声');
+  if(/\bseasonal context\b/i.test(s)&&/\breproductive vs non-reproductive\b/i.test(s))
+    t=t.replace(/季节性环境/g,'季节').replace(/生殖与非生殖/g,'繁殖季与非繁殖季');
+  if(/\b(?:vocal production|vocalizations?|calling behavio[u]?r|animal calls?)\b/i.test(s)){
+    if(/\bGCs?\b/.test(s)&&/\b(?:stress|hormones?|metabolites?)\b/i.test(s))
+      t=t.replace(/GC输出/g,'糖皮质激素（GC）分泌量').replace(/GCs或其排泄代谢物/g,'糖皮质激素（GCs）或其排入体外的代谢物');
+    if(/\bvocal production\b/i.test(s))t=t.replace(/声学产生|声音生产/g,'发声');
+    if(/\bacoustic changes\b/i.test(s))t=t.replace(/声学变化/g,'声学特征变化');
+  }
   if(/\bSLA\b/.test(s)&&/\b(?:glaciers?|snowline|snow line|ice sheets?)\b/i.test(s)){
     t=t.replace(/苏丹解放军|服务级别协议|服务水平协议/g,'SLA').replace(/形态地形/g,'形态与地形');
     if(/\bmorpho-topographic\b/i.test(s))t=t.replace(/形态图变量/g,'形态与地形变量').replace(/气候和形态与地形/g,'气候、形态与地形');
@@ -615,6 +641,41 @@ function contextualChinese(s,text){
 // A model can turn "how are X and Y related?" into "does Y increase X?".
 // Localize the two nominal operands independently and keep the relation fixed.
 async function relationChinese(s,translate,field){
+  // Keep the comparison arm and its eligibility clause attached to the outcome.
+  const controls=s.match(/^Do (?:the )?(.{3,80}) differ from (?:the ones|those) of (?:a|the) control group of (children|students|participants)( who .{3,110})?\?$/i);
+  if(controls){
+    const group={children:'儿童',students:'学生',participants:'参与者'}[controls[2].toLowerCase()];
+    const condition=controls[3]?.match(/^ who also (?:visited|attended) ([A-Z]{2,8}) but without (?:a )?(caregivers|teachers|parents)[’'] training$/);
+    if(!controls[3]||condition){
+      const role=condition&&({caregivers:'照护人员',teachers:'教师',parents:'家长'})[condition[2]];
+      const qualifier=condition?'同样参加 '+condition[1]+' 项目但'+role+'未接受培训的':'';
+      return await noun(controls[1])+'与'+qualifier+'对照组'+group+'的相应表现是否有差异？';
+    }
+  }
+  // Call rate counts vocalizations per unit time, not acoustic frequency.
+  const calls=s.match(/^((?:Which|What) factors are associated with|The aim of this study was to identify (proximate |ultimate )?factors that (?:influence|affect)) variation in (call rate|acoustic structure|call duration)(?: and (call rate|acoustic structure|call duration))? of (?:the )?([a-z-]+) (close|contact|alarm|mating|distress) calls[?.]$/i);
+  if(calls){
+    const feature={'call rate':'鸣叫速率','acoustic structure':'声学结构','call duration':'持续时间'};
+    const kind={close:'近距离联络',contact:'联络',alarm:'警戒',mating:'求偶',distress:'求救'}[calls[6].toLowerCase()];
+    const subject=await noun(calls[5])+kind+'叫声的'+calls.slice(3,5).filter(Boolean).map(k=>feature[k.toLowerCase()]).join('和')+'变化';
+    const level=({'proximate ':'近因','ultimate ':'远因'})[calls[2]?.toLowerCase()]||'因素';
+    return s.endsWith('?')?'哪些因素与'+subject+'相关？':'本研究旨在找出影响'+subject+'的'+level+'。';
+  }
+  // Only assemble an association when every factor is understood. Measurements
+  // in parentheses qualify the hormone, not the other individual traits.
+  const vocal=s.match(/^(?:(?:Specifically, )?we (?:investigated|examined|tested) whether |Is there evidence that |Is |What is the association between )((?:(?:close|alarm|contact) )?calling behavio[u]?r|call rate|vocal production) (?:is associated with|associated with|and) (.{3,320})[.?]$/i);
+  if(vocal){
+    const name={'calling behavior':'鸣叫行为','close calling behavior':'近距离联络鸣叫行为','alarm calling behavior':'警戒鸣叫行为','contact calling behavior':'联络鸣叫行为','call rate':'鸣叫频率','vocal production':'发声'}[vocal[1].toLowerCase().replace('behaviour','behavior')];
+    const traits={sex:'性别',age:'年龄',rank:'社会等级','social rank':'社会等级','stress hormone output':'应激激素分泌量','stress hormone levels':'应激激素水平',weather:'天气','environmental conditions':'环境条件','environmental conditions (weather)':'环境条件（天气）','reproductive seasonality':'繁殖的季节性'};
+    const factors=vocal[2].replace(/ \(i\.e\., measured as (fecal|urinary) glucocorticoid metabolite \(([A-Za-z]{2,8})\) concentrations\)/i,(_,sample,id)=>'（以'+(/^fecal$/i.test(sample)?'粪便':'尿液')+'中糖皮质激素代谢物（'+id+'）浓度衡量）')
+      .replace(/ as individual traits of the caller/i,'等鸣叫个体的特征').replace(/,? as well as with /i,'以及')
+      .replace(/\b(?:social rank|sex|age|rank|stress hormone (?:output|levels)|environmental conditions|weather|reproductive seasonality)\b(?: \(weather\))?/gi,k=>traits[k.toLowerCase()]||k)
+      .replace(/,? and /gi,'和').replace(/,? or /gi,'或').replace(/, /g,'、');
+    if(!/[a-z]/i.test(factors.replace(/（[A-Za-z]{2,8}）浓度/g,''))){
+      const question=s.endsWith('?');
+      return (question?'':'我们考察了')+name+'是否与'+factors+'相关'+(question?'？':'。');
+    }
+  }
   // Preserve opposite directions within a single observational association.
   const time=s.match(/^(?:Conclusions?: )?(.{3,94}) was (significantly )?associated with (less|more) time spent (outdoors|indoors) and (less|more) time spent (outdoors|indoors) in (.{4,79}?) within a study period of (one|two|three) years?\.$/i);
   if(time){
@@ -624,6 +685,19 @@ async function relationChinese(s,translate,field){
     const outcome=measure?'提示'+await noun(measure[2])+'加重的'+await noun(measure[1])+'变化':await noun(time[1]);
     return '在对'+await noun(time[7])+'为期'+duration+'年的观察中，'+outcome+'与'+activity(time[3],time[4])+'、'+activity(time[5],time[6])+(time[2]?'显著':'')+'相关。';
   }
+  const both=s.match(/^Can a unified framework support both (.{3,60}?) and (.{2,60}?) using only data for (.{3,60})\?$/);
+  if(both&&[both[1],both[2]].includes(both[3]))
+    return '仅用'+await noun(both[3])+'的数据，能否在同一框架下同时实现'+await noun(both[1])+'和'+await noun(both[2])+'？';
+  const framework=s.match(/^(?:In (?:this|our) (?:work|study|paper), )?we (?:provide|propose|develop|present|introduce) a unified model(?:l?ing)? framework for (.{3,60}?) and (.{2,60}?), under the assumption that only data for the (former|latter) (?:is|are) available\.$/i);
+  if(framework){
+    const x=await noun(framework[1]),y=await noun(framework[2]);
+    return '假设只有'+(framework[3].toLowerCase()==='former'?x:y)+'的数据，我们为'+x+'和'+y+'提出统一的建模框架。';
+  }
+  const special=s.match(/^Specifically, we treat (.{3,60}?) as a special case of ([A-Z]{2,9}) where the (query|variable|label) is latent\.$/i);
+  if(special)return '具体而言，我们将'+await noun(special[1])+'视为'+special[2]+'的一种特例，其中'+({query:'查询',variable:'变量',label:'标签'})[special[3].toLowerCase()]+'是隐含的。';
+  const unavailable=s.match(/^For (.{4,68}?), (labeled )?training data in the form of (.{2,40}), (.{2,40}), and (.{2,40}) (?:is|are) not readily available\.$/i);
+  if(unavailable)
+    return '对于'+await noun(unavailable[1])+'，由'+await noun(unavailable[3])+'、'+await noun(unavailable[4])+'和'+await noun(unavailable[5])+'组成的'+(unavailable[2]?'标注':'')+'训练数据不易获得。';
   const precision=s.match(/^To address this, we use synthetic datasets to isolate the numerical errors of the (temporal and spatial|spatial and temporal) sampling interval and the precision of sensor (temperature|pressure|depth) and position in recovering known (.{3,60}) values using this method\.$/i);
   if(precision){
     const quantity={temperature:'测温',pressure:'测压',depth:'测深'}[precision[2].toLowerCase()];
@@ -687,6 +761,11 @@ async function relationChinese(s,translate,field){
     const symbol=raw.match(/ \([A-Z]{1,8}\)$/)?.[0]||'';
     const name=raw.slice(0,raw.length-symbol.length);
     const k=name.toLowerCase();
+    const nlp={'generic summarization':'通用摘要生成','query-focused summarization':'面向查询的摘要生成',queries:'查询',documents:'文档',summaries:'摘要'};
+    if(Object.hasOwn(nlp,k))return nlp[k]+symbol;
+    if(/^meerkats?$/.test(k))return '狐獴';
+    const receptive=k.match(/^(children|students|participants)[’']s? receptive (vocabulary|language|grammar) (skills|scores)$/);
+    if(receptive)return ({children:'儿童',students:'学生',participants:'参与者'})[receptive[1]]+'的'+({vocabulary:'词汇',language:'语言',grammar:'语法'})[receptive[2]]+'理解'+(receptive[3]==='skills'?'能力':'得分')+symbol;
     const terms={'peak plantarflexion angle':'峰值跖屈角','plantarflexion angle':'跖屈角','peak dorsiflexion angle':'峰值背屈角','well-being':'福祉','hallucinations':'幻觉','healthy participants':'健康受试者','streamflow':'径流量'};
     if(terms[k])return terms[k]+symbol;
     if(k==='oculometric parameters')return '眼部生物测量指标'+symbol;

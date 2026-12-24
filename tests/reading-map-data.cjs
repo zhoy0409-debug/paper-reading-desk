@@ -388,3 +388,16 @@ const evidence={aims:[],background:[]};
 const gapRows=[{text:'Introduction',page:1},{text:limited,page:1}];
 intent.refine(evidence,{title:surveyTitle,rows:gapRows,passages:D.sentences(gapRows)});
 assert(evidence.background.some(n=>n.role==='gap'&&n.quote===limited&&n.page===1));
+const dualTask=study('A unified framework for multispectral mapping',[
+  'Abstract',
+  'In this paper, we propose a unified framework for elevation mapping and land mapping, under the assumption that only data for the latter are available.'
+]);
+assert.match(dualTask.q.text,/using only data for land mapping\?$/);
+const inline=study('Variation in song rate across bird populations',[
+  'Introduction',
+  'The objective of this study was to identify factors that explain variation in song rate across bird populations.',
+  'We aimed to answer the following questions: Are food supplies related to i) song rate and ii) migration timing?',
+  'Further, iii) are those patterns seasonal, and iv) are they influenced by habitat?'
+]);
+assert.match(inline.q.text,/Which factors are associated with variation in song rate/);
+assert.equal(inline.aim.filter(a=>a.listed&&a.quote.includes(')')).length,2);

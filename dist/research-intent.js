@@ -131,6 +131,14 @@
       const front=intro||!method.test(s.section)&&!method.test(s.part)&&(s.page<=pages||s.declared);
       const score=overlap(text,words);
       if(front&&!commentary&&!negativeResult(text)){
+        // An explicit paper-wide framework takes priority over a local
+        // "to address this" step buried in a later methods section.
+        if(/^(?:in (?:this|our) (?:work|study|paper),? )?we (?:provide|propose|develop|present|introduce) (?:a|an) (?:new |novel )?unified (?:model(?:l?ing)? )?framework for [^.!?]{8,190}\.$/i.test(text)&&score){
+          const explicit=/\bonly data for the (?:former|latter)\b/i.test(text);
+          candidates.push({text,quote:text,page:s.page,role:'aim',check:'source',score:24+score+(explicit?7:0)});
+        }
+        if(/\b(?:data|datasets?|annotations?|resources?|corpora|benchmarks?)\b.{0,96}\b(?:is|are|was|were) not (?:readily |widely |publicly )?available\b/i.test(text)&&score)
+          gaps.push({text,quote:text,page:s.page,role:'gap',check:'source',score:24+score});
         if(/^(?:the )?lack of (?:robustness|generalizability|transferability|reproducibility|consistency|comparability)\b.{3,100}\b(?:limits|hinders|prevents|undermines)\b/i.test(text)&&s.page<=3||
           /\bthere is a need to (?:update|extend|expand) (?:the )?(?:existing|previous|prior) (?:reviews?|studies)\b/i.test(text))
           gaps.push({text,quote:text,page:s.page,role:'gap',check:'source',score:20+score});
@@ -350,6 +358,26 @@
     }
     if(!commentary){
       const listed=statedQuestions(rows,words);
+      // Some authors number the clauses within a sentence. Keep the
+      // shared predicate and the original sentence as a single unit.
+      if(!listed.length){
+        const i=contributions.findIndex(p=>p.page<=pages&&/^(?:overall, )?we (?:aim(?:ed)? to |sought to )?answer(?:ed)? the following (?:research )?questions: (?:are|is|does|do|how|what|which) .{6,210}\bi\) .{3,128}\bii\) .{4,128}\?$/i.test(p.text));
+        if(i>=0){
+          const first=contributions[i],second=contributions[i+1];
+          const q=first.text.slice(first.text.indexOf(': ')+2);
+          listed.push({text:q.replace(/\bii?\) /g,''),quote:q,page:first.page,role:'question',listed:true,check:'source',primaryQuestion:true});
+          if(second?.page===first.page&&/^(?:Further, |Additionally, )?iii\) .{4,175}\biv\) .{4,135}\?$/i.test(second.text)){
+            const tail=second.text.replace(/^.*?iii\) /,'').replace(/\biv\) /,'');
+            listed.push({text:tail[0].toUpperCase()+tail.slice(1),quote:second.text,page:second.page,role:'question',listed:true,check:'source'});
+          }
+        }
+      }
+      const overarching=aims.find(a=>/^The (?:main |primary )?(?:aim|purpose|objective) of (?:this|the present|our) study (?:was|is) to identify (?:proximate |underlying |key )?factors that /i.test(a.text));
+      if(overarching&&/^Specifically, we /i.test(aims[0]?.text)){
+        aims.unshift(...aims.splice(aims.indexOf(overarching),1));
+        for(let i=aims.length-1;i>0;i--)
+          if(/^We aimed for (?:balanced|equal|representative) sampling\b/i.test(aims[i].text))aims.splice(i,1);
+      }
       if(listed.length){
         const joint=contributions.find(p=>p.page<=3&&/^Considering .{12,260}\b(?:lack|scarcity) of .{6,135}, we (?:investigated|evaluated|examined|studied) .{15,195}\.$/i.test(p.text));
         if(joint){
@@ -376,6 +404,8 @@
         node.text=lead?sentence+' '+node.text:node.text+' '+sentence;
       };
       const a=aims[0],at=front.findIndex(p=>p.text===a?.quote);
+      if(at>=0&&/\bunified .{0,20}framework for\b/i.test(a.text)&&front[at+1]?.page===a.page&&/^Specifically, we treat .{3,62} as a special case of /i.test(front[at+1].text))
+        append(a,front[at+1]);
       if(at>=0&&front[at+1]?.page===a.page&&/^It also (?:investigates|examines|assesses|explores) the relationship\b/i.test(front[at+1].text))
         append(a,front[at+1]);
       if(at>0&&front[at-1].page===a.page&&/\bthese (?:failure cases|shortcomings|limitations)\b/i.test(a.text)){

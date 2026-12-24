@@ -514,6 +514,16 @@
     const question=hasTitle&&relation(headline);
     const topic=hasTitle&&topicQuestion(headline);
     const goals=aims.filter(n=>!n.role||/^(?:aim|reviewAim|question|scope)$/.test(n.role));
+    const firstAim=goals[0];
+    if(firstAim){
+      const factors=firstAim.text.match(/^The (?:main |primary )?(?:aim|purpose|objective) of (?:this|the present|our) study (?:was|is) to identify (?:proximate |underlying |key )?factors that (?:influence|affect|explain) (variation in [^.!?]{7,161})\.$/i);
+      if(factors)return supported('Which factors are associated with '+factors[1]+'?',firstAim);
+      const shared=(firstAim.quote||firstAim.text).match(/\bunified (?:model(?:l?ing)? )?framework for (.{4,60}?) and (.{2,60}?), under the assumption that only data for the (former|latter) (?:is|are) available\.$/i);
+      if(shared){
+        const q='Can a unified framework support both '+shared[1]+' and '+shared[2]+' using only data for '+shared[shared[3].toLowerCase()==='former'?1:2]+'?';
+        if(usable(q))return supported(q,firstAim);
+      }
+    }
     // A numbered primary aim precedes downstream comparisons used to validate
     // the measurements. Preserve the domain, spatial contrast and covariates.
     const multi=goals.find(a=>/^we aim(?:ed)? \(1\) to quantify\b/i.test(a.text));

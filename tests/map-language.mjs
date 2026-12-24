@@ -9,6 +9,13 @@ assert.doesNotMatch(await mapChinese('We measured emptying parameters.',async()=
 const title='Attraction–Repulsion Spectrum in Neighbor Embeddings';
 assert.equal(await mapChinese(title,async()=>{throw Error('Exact terms already known')}),'邻域嵌入中的吸引力与排斥力谱');
 const known=async()=>{throw Error('Phrase must be grounded in the supplied terms')};
+assert.match(await mapChinese('Do receptive language scores differ from T2 to T4?',async()=>'接受的语言分数从T2到T4不同吗？'),/语言理解得分从T2到T4是否发生变化/);
+assert.equal(await mapChinese('Do students’ receptive grammar scores differ from those of a control group of students who also attended PRE but without teachers’ training?',known),'学生的语法理解得分与同样参加 PRE 项目但教师未接受培训的对照组学生的相应表现是否有差异？');
+assert.equal(await mapChinese('What factors are associated with variation in call duration and acoustic structure of bird alarm calls?',async s=>s==='bird'?'鸟类':s),'哪些因素与鸟类警戒叫声的持续时间和声学结构变化相关？');
+assert.equal(await mapChinese('The aim of this study was to identify proximate factors that affect variation in call rate of meerkat contact calls.',known),'本研究旨在找出影响狐獴联络叫声的鸣叫速率变化的近因。');
+assert.match(await mapChinese('We examined whether alarm calling behavior is associated with age and social rank.',known),/警戒鸣叫行为是否与年龄和社会等级相关/);
+assert.equal(await mapChinese('We investigated vocal production in birds.',async()=>'我们调查了鸟类的声学产生。'),'我们调查了鸟类的发声。');
+assert.equal(await mapChinese('We evaluated the acoustic changes in a sensor.',async()=>'我们评估了传感器的声学变化。'),'我们评估了传感器的声学变化。');
 assert.equal(await mapChinese('We provide a unifying account of neighbor embedding (NE) algorithms.',known),'用统一框架解释邻域嵌入（NE）算法。');
 assert.equal(await mapChinese('We study how changing the attractive forces between kNN graph neighbors affects the spectrum of t-SNE embeddings.',known),'考察 t-SNE 的一系列嵌入结果如何随 kNN 图上的近邻点之间的吸引力变化。');
 assert.equal(await mapChinese('We examined the role of ILC2s in immune adaptation during the recovery phase post-stroke.',known),'考察 ILC2s 在卒中恢复期免疫适应中的作用。');
