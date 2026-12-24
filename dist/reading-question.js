@@ -332,6 +332,17 @@
           q='What '+m[1]+' in '+m[3]+' can '+phrase(findings[1])+' reveal '+findings[2].toLowerCase()+' '+phrase(findings[3])+'?';
         if(application&&/\b(?:synthesis and characteri[sz]ation of|synthesi[sz]e and characteri[sz]e) /i.test(quote)&&overlap(application[1],quote)>=1&&overlap(application[2],quote)>=1)
           q='How was '+(/^(?:a|an|the) /i.test(application[1])?'':'the ')+phrase(application[1])+' synthesized and characterized for '+application[2]+'?';
+        // Require a reported measurement before adding a performance question.
+        const task=q?.includes('characterized for ')&&application&&application[2].match(/^(adsorption|absorption|removal|degradation|detection|conversion) of (.{3,80})$/i);
+        if(task){
+          const verb={adsorption:'adsorb',absorption:'absorb',removal:'remove',degradation:'degrade',detection:'detect',conversion:'convert'}[task[1].toLowerCase()];
+          for(const [p,abstract] of earlyPages(rows)){
+            const measure=abstract.find(t=>/\b(?:maximum|measured|observed|experimental|average) (?:[\w-]+ ){0,2}(?:capacity|efficiency|rate|sensitivity|yield)\b.{0,36}\d/i.test(t)&&overlap(t,task[1])>0);
+            const material=q.split('characterized for ')[0].replace(/ (Biocomposite|Composite|Polymer|Nanoparticles?|Membrane) /g,v=>v.toLowerCase());
+            const item=measure&&supported(material+'characterized, and how well did it '+verb+' '+task[2]+'?',source,evidence);
+            if(item&&item.sources){item.sources.push({page:p,quote:measure,check:'source'});return item}
+          }
+        }
         if(technique&&(m=quote.match(/^We report the (?:development|design)(?: and \w+)? of ([^,.]{3,80}) for ((?:simultaneous|continuous|parallel|real-time|dynamic) [^,.]{4,100})[,.]/i))&&overlap(technique[1],m[2])>=2)
           q='Can '+m[1]+' be used for '+m[2]+(/^dynamic /i.test(technique[1])&&!/\bdynamic\b/i.test(m[2])?' under dynamic conditions':'')+' with '+phrase(technique[2])+'?';
         const result=supported(q,source,evidence);
@@ -445,7 +456,24 @@
         const duration=rows.find(r=>r.page===evidence.page&&/\b(?:intervention|sessions?)\b.+?\bfor \d+ (?:days|weeks|months)\b/i.test(r.text));
         if(duration){
           const span=duration.text.match(/\bfor (\d+ (?:days|weeks|months))\b/i)[1];
+          // Extract the endpoints without importing the direction of change.
+          const summary=rows.filter(r=>r.page===duration.page).map(r=>r.text).join(' ').replace(/(\p{Ll})- (?=\p{Ll})/gu,'$1');
+          const endpoints=summary.match(/\b(?:changes?|improvements?) in ([a-z -]{4,45}) \([^)]{3,40}\) and ([a-z -]{4,45}) \([^)]{3,45}\)/i);
+          if(endpoints){
+            const q=supported(topic.replace('What was observed with ','What changes in '+endpoints[1]+' and '+endpoints[2]+' were observed over '+span+' of '),evidence,{page:duration.page,quote:duration.text});
+            if(q){q.sources.push({page:duration.page,quote:endpoints[0],check:'source'});return q}
+          }
           return supported(topic.replace('observed with ','observed over '+span+' of '),evidence,{page:duration.page,quote:duration.text,check:'source'});
+        }
+      }
+      const cases=headline.match(/^(.+?) in the (?:treatment|management) of (.+?): an? case report\b/i);
+      if(cases){
+        const abstract=rows.filter(r=>r.page===evidence.page).map(r=>r.text).join(' ');
+        const size=abstract.match(/this case report describes (two|three|four|five|\d{1,2}) patients\b/i);
+        const recovery=abstract.match(/\b(?:carried out|started|resumed|achieved|initiated|began) (early (?:functional |postoperative )?(?:exercise|mobilization|rehabilitation|ambulation))\b/i);
+        if(size&&recovery){
+          const q=supported('Was '+recovery[1]+' possible after '+phrase(cases[1])+' in the '+size[1]+' patients treated for '+phrase(cases[2])+'?',evidence,{page:evidence.page,quote:size[0]});
+          if(q){q.sources.push({page:evidence.page,quote:recovery[0],check:'source'});return q}
         }
       }
       // Tie short resource and method titles to the stated purpose or
@@ -458,8 +486,11 @@
           if(q)return q;
         }
         const purpose=goal.text.match(/\b(?:aimed at|designed for) (?:elucidating|exploring|understanding) ([^.;]{5,110})[.]?$/i);
-        if(goal.role==='scope'&&purpose&&/\bdataset\b/i.test(headline)&&/\b(?:dataset|data resource)\b/i.test(goal.text))
-          return supported('How can the dataset help investigate '+purpose[1]+'?',goal,evidence);
+        if(goal.role==='scope'&&purpose&&/\bdataset\b/i.test(headline)&&/\b(?:dataset|data resource)\b/i.test(goal.text)){
+          const samples=headline.match(/\bdataset (?:profiling|mapping|characterizing|describing) (.{4,76}?) in [^,;]{3,70}$/i);
+          const q=samples&&supported('How can data on '+samples[1]+' help investigate '+purpose[1]+'?',goal,evidence);
+          return q||supported('How can the dataset help investigate '+purpose[1]+'?',goal,evidence);
+        }
       }
       const tool=headline.match(/^([\w.+-]{2,32}): .+? (?:toolkit|package|software|library|tool) (?:to|for) /i);
       const optics=headline.match(/^(.+? imaging) (?:with|via|using) (.+)$/i);

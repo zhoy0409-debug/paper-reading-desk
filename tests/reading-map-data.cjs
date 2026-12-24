@@ -286,3 +286,11 @@ const modelTitle='Pruning: A Simple Way to Prevent Decision Trees from Overfitti
 assert.match(Q.resolve({title:modelTitle,rows:[{page:1,text:modelTitle}]}).text,/^How can Pruning prevent decision trees from overfitting\?$/i);
 const paired='We systematically compare sampling and integration for estimating variance.';
 assert.match(Q.resolve({rows:[],aims:[{text:paired,quote:paired,page:2}]}).text,/^How do sampling and integration compare for estimating variance\?/i);
+const pilot='A pilot trial of physiotherapy for adults after surgery: a case series';
+const sessions={page:1,text:'The intervention included supervised sessions for 3 months.'};
+const endPoints={page:1,text:'Researchers noted positive changes in mobility (walking speed) and balance (stance time).'};
+const observations=Q.resolve({title:pilot,rows:[{page:1,text:pilot},sessions,endPoints]});
+assert.match(observations.text,/changes in mobility and balance.*3 months/i);
+assert.doesNotMatch(observations.text,/positive/);
+assert.equal(observations.sources.length,2);
+assert.doesNotMatch(Q.resolve({title:pilot,rows:[{page:1,text:pilot},sessions,{...endPoints,page:5}]}).text,/mobility/);
