@@ -178,6 +178,10 @@ const objectives=read('Analysis of optical signals in star clusters',[
 assert.match(objectives.aims[0].text,/accelerate/);
 assert.match(objectives.aims[1].text,/more accurate/);
 assert(!objectives.aims.some(a=>/both of these/.test(a.text)));
+const concrete=read('Lightweight filters for measuring water quality',[
+  'Abstract','Herein, we introduce a lightweight filter that limits the influence of ambient heat to address these issues.'
+]).data;
+assert.match(concrete.aims[0]?.text||concrete.core?.text,/lightweight filter/);
 const target={title:'Optical response to patterned light',identifier:'doi:10.1234/study.9'};
 const work={id:'https://openalex.org/W123',title:target.title,doi:'https://doi.org/10.1234/study.9',publication_year:2020};
 (async()=>{

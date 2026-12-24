@@ -67,7 +67,9 @@
   }
   function refine(base,{rows,passages,title,review}){
     const {aims,background}=base,words=terms(title);
-    const vague=/\b(?:solve|address|tackle|overcome) (?:both of |all of )?(?:these|those|the above) (?:problems|issues|challenges)\b(?:[.,: ]{0,3}$|.{0,32}(?:steps|ways|stages)\b)/i;
+    // A bare cross-reference carries no objective. Keep it when an author
+    // actually describes a solution before the trailing "to address ...".
+    const vague=/^(?:(?:the |our )(?:aim|goal|objective|purpose) .{0,55}?(?:is|was) to |we (?:aim|seek|intend) to |to )?(?:solve|address|tackle|overcome) (?:both of |all of )?(?:these|those|the above) (?:problems|issues|challenges)\b(?:[.,: ]{0,3}$|.{0,32}(?:steps|ways|stages)\b)/i;
     const imprint=/©|\bc\s*\d{4}\s+\p{Lu}|all rights reserved|creative commons|corresponding author/iu;
     for(let i=aims.length-1;i>=0;i--){
       if(vague.test(aims[i].text)||imprint.test(aims[i].text))aims.splice(i,1);

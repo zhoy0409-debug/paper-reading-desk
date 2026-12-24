@@ -333,7 +333,7 @@
         if(application&&/\b(?:synthesis and characteri[sz]ation of|synthesi[sz]e and characteri[sz]e) /i.test(quote)&&overlap(application[1],quote)>=1&&overlap(application[2],quote)>=1)
           q='How was '+(/^(?:a|an|the) /i.test(application[1])?'':'the ')+phrase(application[1])+' synthesized and characterized for '+application[2]+'?';
         if(technique&&(m=quote.match(/^We report the (?:development|design)(?: and \w+)? of ([^,.]{3,80}) for ((?:simultaneous|continuous|parallel|real-time|dynamic) [^,.]{4,100})[,.]/i))&&overlap(technique[1],m[2])>=2)
-          q='Can '+m[1]+' be used for '+m[2]+' with '+phrase(technique[2])+'?';
+          q='Can '+m[1]+' be used for '+m[2]+(/^dynamic /i.test(technique[1])&&!/\bdynamic\b/i.test(m[2])?' under dynamic conditions':'')+' with '+phrase(technique[2])+'?';
         const result=supported(q,source,evidence);
         if(result)return result;
       }
@@ -451,6 +451,12 @@
       // Tie short resource and method titles to the stated purpose or
       // limitation. Attach both sources so the added qualification is visible.
       for(const goal of goals){
+        const resource=goal.role==='scope'&&headline.match(/^([a-z][\w.-]{1,32}): (.{4,85})$/i);
+        const use=resource&&goal.text.match(/(?:permits|enables|supports|facilitates) (.{4,90}?) (?:while|without|using|through)\b/i);
+        if(use&&norm(goal.text).includes(norm(resource[1]))){
+          const q=supported('How does '+resource[1]+' support '+use[1]+'?',goal,evidence);
+          if(q)return q;
+        }
         const purpose=goal.text.match(/\b(?:aimed at|designed for) (?:elucidating|exploring|understanding) ([^.;]{5,110})[.]?$/i);
         if(goal.role==='scope'&&purpose&&/\bdataset\b/i.test(headline)&&/\b(?:dataset|data resource)\b/i.test(goal.text))
           return supported('How can the dataset help investigate '+purpose[1]+'?',goal,evidence);
