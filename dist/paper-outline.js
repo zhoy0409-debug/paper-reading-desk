@@ -5,24 +5,88 @@
   const clean=s=>String(s??'').replace(/\s+/g,' ').replace(/(\p{Ll})-\s+(?=\p{Ll})/gu,'$1').trim();
   const NUMBER=/^(\d{1,2}(?:\.\d{1,2}){0,2})\.?\s+(\p{Lu}[^!?]{2,88})$/u;
   const KNOWN=/^(?:abstract|introduction|background|related work|methods?|materials and methods|results?|results and discussion|discussion|conclusions?|摘要|引言|背景|方法|结果|讨论|结论)$/i;
-  const REFS=/^(?:references(?: and notes)?|bibliography|literature cited|参考文献|引用文献)$/i;
+  const REFS=/^(?:references(?: and notes)?|bibliography|literature cited|références|referências(?: bibliográficas)?|referencias(?: bibliográficas)?|参考文献|引用文献)$/i;
   const ACK=/^(?:acknowledg(?:e)?ments?|致谢)$/i;
   const APPENDIX=/^(?:appendix(?:\s+[A-Z0-9]\b.*)?|supplement(?:ary|al) (?:information|materials?|methods?|results?)|supporting information|figure (?:captions|legends)|附录(?:\s*[A-Z0-9一二三])?|补充材料|图注)$/i;
   const ADMIN=/^(?:funding|data availability|author contributions?|competing interests|additional information|利益冲突|作者贡献)$/i;
   const headingText=s=>s.replace(/^\d{1,2}(?:\.\d+)*[.)]?\s+/,'').replace(/[.:：]$/,'').trim();
-  const structural=s=>KNOWN.test(headingText(s))||APPENDIX.test(s)||ADMIN.test(s);
-  const captionStart=/^(?:fig(?:ure)?\.?\s*S?\d+\s*[.:|]|图\s*\d+\s*[.：|])/i;
+  const structural=s=>KNOWN.test(headingText(s))||APPENDIX.test(s)||ADMIN.test(s)||/^(?:STAR\s*[\u2605+]\s*Methods|Key resources table|Open peer review)$/i.test(s);
+  const captionStart=/^(?:(?:fig(?:ure)?\.?|table)\s*S?\d+\s*(?:[.:|]|$)|[图表]\s*\d+\s*(?:[.：|]|$))/i;
+  // Page ranges ending in e.g. "241. https://doi.org/…" sometimes
+  // begin a new printed line. They continue the previous entry.
+  function referenceStart(s){
+    const m=s.match(/^(?:\[(\d{1,3})\]|\((\d{1,3})\)|(\d{1,3})[.)]|(\d{1,3})(?=\s+\p{Lu}))\s+(?!https?:|doi\s*:|PubMed\b|PMID\b|Google Scholar\b)(.+)/iu);
+    if(!m||m[4]&&!/^\p{Lu}/u.test(m[5]))return null;
+    return {number:Number(m[1]||m[2]||m[3]||m[4]),text:m[5],bare:!!m[4]};
+  }
+  // Some PDFs emit the heading *after* a column of references. Require
+  // a run of numbered, dated entries on that very page. A separate body
+  // column between this list and its continuation must stay in the paper.
+  function displacedList(rows,i){
+    const page=rows[i].page;
+    if(!page)return null;
+    let start=i;
+    while(start&&rows[start-1].page===page)start--;
+    const sequence=[];
+    for(let j=start;j<i;j++){
+      const m=referenceStart(clean(rows[j].text));
+      if(!m||m.bare||m.number!==sequence.length+1)continue;
+      sequence.push(j);
+    }
+    if(sequence.length<3||i-sequence.at(-1)>15)return null;
+    const dated=(from,to)=>rows.slice(from,to).some(r=>/\b(?:19|20)\d{2}\b|\bdoi\b/i.test(r.text));
+    if(!dated(sequence[0],sequence[1])||!dated(sequence[1],sequence[2]))return null;
+    const earlier=rows.slice(sequence[0],i);
+    for(let j=i+1;j<rows.length&&rows[j].page<=page+1;j++){
+      if(rows[j].page===page||referenceStart(clean(rows[j].text))?.number!==sequence.length+1)continue;
+      if(!dated(j,j+12))continue;
+      let at=j;
+      // An unfinished title can continue under the running header.
+      if(!dated(sequence.at(-1),i)){
+        while(at>i+1&&j-at<3&&rows[at-1].page===page+1&&/\b(?:19|20)\d{2}\b|doi:|10\.\d{4,9}\//i.test(rows[at-1].text))at--;
+      }
+      return {earlier,at};
+    }
+    return {earlier,at:-1};
+  }
+  // A floating table may interrupt a bibliography. Resume only at the
+  // expected number followed by another independently dated entry.
+  function afterFloat(rows,i,references){
+    let last;
+    for(let j=references.length-1;j>=0&&!last;j--)last=referenceStart(clean(references[j].text));
+    if(!last||last.bare)return -1;
+    for(let j=i+1;j<rows.length&&j<i+120;j++){
+      const s=clean(rows[j].text);
+      if(structural(s)||REFS.test(s))break;
+      if(referenceStart(s)?.number!==last.number+1)continue;
+      const tail=rows.slice(j,j+20).map(r=>clean(r.text));
+      const next=tail.findIndex(t=>referenceStart(t)?.number===last.number+2);
+      const dated=t=>/\b(?:19|20)\d{2}\b|\bdoi\b/i.test(t);
+      if(next>0&&tail.slice(0,next).some(dated)&&tail.slice(next).some(dated))return j;
+    }
+    return -1;
+  }
 
   // A navigation label can be printed anywhere. Start a back-matter section
   // only when what follows reads like its contents, and resume after its end.
   function matter(rows){
     const excluded=new Set(),bibliography=new Set(),references=[];
-    let active='';
+    let active='',resume=-1,review=false;
     for(let i=0;i<rows.length;i++){
       const row=rows[i],s=clean(row.text);
+      if(i===resume)active='references';
+      if(references.length&&/^open peer review$/i.test(s))review=true;
       const kind=REFS.test(headingText(s))?'references':ACK.test(headingText(s))?'ack':'';
       if(kind){
         excluded.add(row);
+        if(review)continue;
+        if(kind==='references'){
+          const displaced=displacedList(rows,i);
+          if(displaced){
+            for(const r of displaced.earlier){excluded.add(r);bibliography.add(r);references.push(r)}
+            bibliography.add(row);resume=displaced.at;active='';continue;
+          }
+        }
         const next=[];
         for(let j=i+1;j<rows.length&&next.length<20;j++){
           const t=clean(rows[j].text);
@@ -35,13 +99,19 @@
         const author=/^(?:(?:\[\d+\]|\d+[.)]|\d+\s)\s*)?\p{Lu}[\p{L}’'-]+[,]?\s+(?:[A-Z]\.(?:[, ]|$)|[A-Z]{1,3},)/u;
         const named=/^(?:(?:\p{Lu}[\p{L}’'-]*,?|and|&|van|von|de|der|den)\s+){1,20}\p{Lu}[\p{L}’'-]*(?:\.\s|,?\s*\((?:19|20)\d{2}[a-z]?\)\.)/u;
         const opening=next.slice(0,3);
+        const starts=next.map(referenceStart).filter(Boolean);
+        const series=starts.length>1&&!starts[0].bare&&starts[0].number===1&&starts[1].number===2&&
+          opening.some(t=>referenceStart(t)?.number===1);
         const hasEntries=opening.some(t=>author.test(t)&&numbered.test(t))||citation.test(sample)&&
-          opening.some(t=>author.test(t)||named.test(t)||numbered.test(t)&&/\b(?:doi|et al)\b|\b\d{4}[.;]/i.test(t));
+          (series||opening.some(t=>author.test(t)||named.test(t)||numbered.test(t)&&/\b(?:doi|et al)\b|\b\d{4}[.;]/i.test(t)));
         if(kind==='references'&&hasEntries){active=kind;bibliography.add(row)}
         else if(kind==='ack'&&/\b(?:thank\w*|support(?:ed)?|fund(?:ed|ing)?|grant|acknowledge\w*)\b|感谢|资助/i.test(sample))active=kind;
         continue;
       }
+      if(active==='references'&&(row.fig||captionStart.test(s)))resume=afterFloat(rows,i,references);
       if(active&&(structural(s)||row.fig||captionStart.test(s)))active='';
+      if(active==='references'&&/^\d+$/.test(s)&&/^\d+$/.test(rows[i+1]?.text)&&/^\d+$/.test(rows[i+2]?.text)&&
+        rows.slice(i+3,i+24).some(r=>captionStart.test(r.text)))active='';
       if(!active)continue;
       excluded.add(row);
       if(active==='references'){bibliography.add(row);references.push(row)}
@@ -152,6 +222,6 @@
       .replace(/^(?:we|our results?|these (?:results|data)|this (?:paper|study|work))\s+(?:(?:also|further|empirically|therefore|then|have)\s+)*(?:show(?:s|ed|n)?|demonstrate[sd]?|find|found|report(?:ed|s)?|reveal(?:ed|s)?)\s+(?:that\s+)?/i,'');
     return s.charAt(0).toUpperCase()+s.slice(1);
   }
-  const api={headings,sections,matter,panelText,title,claim};
+  const api={headings,sections,matter,panelText,title,claim,referenceStart};
   if(typeof module==='object'&&module.exports)module.exports=api;else globalThis.PaperOutline=Object.freeze(api);
 })();

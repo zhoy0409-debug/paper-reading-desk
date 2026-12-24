@@ -5,22 +5,20 @@ import os
 import re
 import shutil
 import ssl
-import stat
+import subprocess
 import tempfile
 import threading
 import time
-from pathlib import Path, PureWindowsPath
+from pathlib import Path
 from http.client import IncompleteRead
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, build_opener, HTTPRedirectHandler
-from zipfile import ZipFile
 
 REPO = "zhoy0409-debug/paper-reading-desk"
-ASSET = "Reading-Desk-Windows-x64.zip"
-LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
-MAX_ARCHIVE = 350 * 1024 * 1024
-MAX_EXPANDED = 900 * 1024 * 1024
+ASSET = "Reading-Desk-Windows-x64.exe"
+LATEST = f"https://api.github.com/repos/{REPO}/releases?per_page=12"
+MAX_DOWNLOAD = 350 * 1024 * 1024
 APP = Path(__file__).resolve().parent
 VERSION = (APP / "VERSION").read_text(encoding="ascii").strip()
 
@@ -68,46 +66,30 @@ def retry_transfer(operation):
 def latest():
     with fetch(LATEST) as response:
         info = json.loads(response.read(1024 * 1024))
-    tag = info["tag_name"]
-    number = tag[1:]
-    version(number)
-    if tag != "v" + number or info["prerelease"] or info["draft"]:
-        raise ValueError("Expected a stable release")
-    return number, info["assets"]
+    # Releases before the native launcher use a different updater. Match the
+    # newest stable application explicitly, independent of the legacy badge.
+    releases = [r for r in info if not r["prerelease"] and not r["draft"]
+                and re.fullmatch(r"v\d{1,5}\.\d{1,5}\.\d{1,5}", r["tag_name"])
+                and any(a["name"] == ASSET for a in r["assets"])]
+    if not releases:
+        raise ValueError("No stable Windows release found")
+    latest_release = max(releases, key=lambda r: version(r["tag_name"][1:]))
+    return latest_release["tag_name"][1:], latest_release["assets"]
 
 
 def release_asset(number, assets):
     url = f"https://github.com/{REPO}/releases/download/v{number}/{ASSET}"
     hits = [a for a in assets if a["name"] == ASSET and a["state"] == "uploaded"
-            and a["browser_download_url"] == url and 0 < a["size"] <= MAX_ARCHIVE]
+            and a["browser_download_url"] == url and 0 < a["size"] <= MAX_DOWNLOAD]
     if len(hits) != 1 or not re.fullmatch(r"sha256:[0-9a-f]{64}", hits[0].get("digest") or ""):
         raise ValueError("Verified Windows package unavailable")
     return hits[0]
 
 
-def unpack(archive, target, number):
-    seen = set()
-    with ZipFile(archive) as package:
-        if len(package.infolist()) > 30000 or sum(e.file_size for e in package.infolist()) > MAX_EXPANDED:
-            raise ValueError("Unexpected bundle size")
-        for item in package.infolist():
-            parts = item.filename.rstrip("/").split("/")
-            if parts[0] != "Reading-Desk" or "\\" in item.filename or (item.external_attr >> 16) & 0o170000 == stat.S_IFLNK:
-                raise ValueError("Unexpected bundle layout")
-            for name in parts:
-                if name in {"", ".", ".."} or name.endswith((".", " ")) or re.search(r'[<>:"|?*\x00-\x1f]',name) or getattr(os.path, "isreserved", lambda s: PureWindowsPath(s).is_reserved())(name):
-                    raise ValueError("Invalid package entry")
-            key = "/".join(parts).casefold()
-            if key in seen:
-                raise ValueError("Duplicate package entry")
-            seen.add(key)
-            dest = target.joinpath(*parts[1:])
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            if item.is_dir():
-                dest.mkdir(exist_ok=True)
-            else:
-                with package.open(item) as src, dest.open("xb") as out:
-                    shutil.copyfileobj(src, out)
+def stage_application(program, target, number):
+    # Invoked only after an explicit install request, host, size and digest checks.
+    subprocess.run([str(program), "--stage", str(target)], check=True, timeout=180,
+                   cwd=target, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     if not all((target / n).is_file() for n in ("preview.py", "portable_update.py", "dist/index.html", "runtime/python.exe", "VERSION")):
         raise ValueError("Incomplete application bundle")
     if (target / "VERSION").read_text(encoding="ascii").strip() != number:
@@ -185,12 +167,12 @@ class Updater:
             asset = self.asset
             with tempfile.TemporaryDirectory(dir=self.store) as staging:
                 stage = Path(staging)
-                archive = stage / "bundle.zip"
+                program = stage / ASSET
                 def download():
                     received = 0
                     digest = hashlib.sha256()
                     self.change(phase="downloading", received=0, total=asset["size"])
-                    with fetch(asset["browser_download_url"]) as response, archive.open("wb") as out:
+                    with fetch(asset["browser_download_url"]) as response, program.open("wb") as out:
                         while chunk := response.read(256 * 1024):
                             received += len(chunk)
                             if received > asset["size"]:
@@ -209,7 +191,7 @@ class Updater:
                 next_app = stage / "app"
                 next_app.mkdir()
                 number = self.state["latest"]
-                unpack(archive, next_app, number)
+                stage_application(program, next_app, number)
                 destination = self.store / number
                 # An interrupted, already unpacked installation can be retried.
                 previous = stage / "superseded"

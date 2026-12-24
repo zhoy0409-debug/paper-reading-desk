@@ -40,10 +40,34 @@
       ((p.text.match(/\p{L}{2,}/gu)||[]).length>=3||/\p{Script=Han}{6}/u.test(p.text));
   }
 
+  // A narrow bibliography gutter may be written after its corresponding
+  // entry, e.g. "authors / year / [1]". Pair only a contiguous series
+  // of numbered, dated entries at matching baselines before column sorting.
+  function attachNumbers(parts){
+    const start=parts.findIndex(p=>/^(?:参考文献|references|bibliography)$/i.test(p.text.trim()));
+    if(start<0)return parts;
+    const matched=[],remove=new Set();
+    let from=start+1;
+    for(let i=from;i<parts.length&&i-from<12;i++){
+      const mark=parts[i],number=mark.text.trim().match(/^\[(\d{1,3})\]$/);
+      if(!number)continue;
+      const head=parts[from],size=head.size,entry=parts.slice(from,i);
+      if(+number[1]!==matched.length+1||!head.horizontal||!mark.horizontal||
+        Math.abs(mark.y-head.y)>size*.3||head.x-mark.right<0||head.x-mark.right>size*2||
+        entry.some(p=>Math.abs(p.x-head.x)>size||!p.horizontal)||
+        !entry.some(p=>/\b(?:19|20)\d{2}\b/.test(p.text)))break;
+      matched.push([head,mark]);remove.add(mark);from=i+1;
+    }
+    if(matched.length<3)return parts;
+    for(const [head,mark] of matched)head.text=mark.text.trim()+' '+head.text;
+    for(const p of parts.slice(start,from))p.pinned=true;
+    return parts.filter(p=>!remove.has(p));
+  }
+
   function columnOrder(parts,width){
     // Find a repeated start of right-column prose. A lone table header, axis
     // label or indented paragraph cannot establish a second text column.
-    const words=parts.filter(prose),bins=new Map(),step=Math.max(4,width*.01);
+    const words=parts.filter(p=>!p.pinned&&prose(p)),bins=new Map(),step=Math.max(4,width*.01);
     for(const p of words){
       if(p.x<width*.37||p.x>width*.73)continue;
       const key=Math.round(p.x/step);
@@ -57,7 +81,7 @@
       const cut=start-Math.max(2,group[0].size*.45);
       if(words.filter(p=>p.right<=cut&&p.x<cut-width*.15).length<3)continue;
       const bands=[];
-      const sorted=parts.filter(p=>p.horizontal).sort((a,b)=>a.y-b.y||a.x-b.x);
+      const sorted=parts.filter(p=>p.horizontal&&!p.pinned).sort((a,b)=>a.y-b.y||a.x-b.x);
       let band=[],baseline=[],lastY;
       function closeBand(){if(band.length)bands.push(band);band=[];}
       function takeBaseline(){
@@ -111,24 +135,48 @@
   // Keep the measured baseline as evidence for numbered citations without changing selectable text.
   function printedReferences(items,view){
     const runs=items.filter(p=>p.str?.trim()&&p.transform?.length===6),marks=new Map();
-    for(let i=1;i<runs.length-1;i++){
-      const p=runs[i],left=runs[i-1],right=runs[i+1],number=p.str.trim();
-      if(!/^\d{1,3}(?:\s*[,–-]\s*\d{1,3})*$/.test(number)||!/^\s*[.,;:，。；]/.test(right.str))continue;
-      const prefix=left.str.trim().match(/[\p{L}][\p{L}’'-]{3,}[.)]?$/u)?.[0];
-      if(!prefix||/^(?:meters?|metres?|centimeters?|centimetres?|millimeters?|millimetres?|seconds?|minutes?|hours?|pixels?|figure|table|equation|panel|group|stage)$/i.test(prefix))continue;
-      if([left,p,right].some(r=>Math.abs(view.transform[1]*r.transform[0]+view.transform[3]*r.transform[1])>1))continue;
+    for(let i=1;i<runs.length;i++){
+      const p=runs[i],left=runs[i-1];
+      if(!/^\d{1,3}(?:\s*[,–−-]\s*\d{1,3})*\)?$/.test(p.str.trim()))continue;
+      const prefix=left.str.trim().match(/(?:[\p{L}][\p{L}’'-]{3,}[.)，,;]?|\p{L}{3,}\)\.)$/u)?.[0];
+      if(!prefix||/^(?:meters?|metres?|centimeters?|centimetres?|millimeters?|millimetres?|seconds?|minutes?|hours?|pixels?|figure|table|equation|panel|group|stage)\b/i.test(prefix))continue;
+      if([left,p].some(r=>Math.abs(view.transform[1]*r.transform[0]+view.transform[3]*r.transform[1])>1))continue;
       const size=left.height||Math.abs(left.transform[3]),small=p.height||Math.abs(p.transform[3]);
       if(small>size*.86||small<size*.4)continue;
       const at=r=>view.convertToViewportPoint(r.transform[4],r.transform[5]);
-      const [x,y]=at(p),[lx,ly]=at(left),[rx,ry]=at(right);
-      if(ly-y<size*.14||ly-y>size*.75||Math.abs(ry-ly)>size*.35)continue;
-      if(Math.abs(x-lx-left.width)>size*.65||Math.abs(x+p.width-rx)>size*.8)continue;
-      marks.set(p,{prefix,number});
+      const [x,y]=at(p),[lx,ly]=at(left);
+      if(ly-y<size*.14||ly-y>size*.75||Math.abs(x-lx-left.width)>size*.65)continue;
+      const suffix=p.str.trim().endsWith(')')?')':'';
+      let number=p.str.trim().replace(/\)$/,''),right=runs[i+1],end=x+p.width;
+      // Ranges such as 8−11 may be three separate text operators.
+      if(right&&/^[–−-]$/.test(right.str.trim())&&/^\d{1,3}$/.test(runs[i+2]?.str.trim()||'')){
+        if([right,runs[i+2]].some(r=>Math.abs(at(r)[1]-y)>small*.2||Math.abs(r.height-small)>small*.2))continue;
+        number+=right.str.trim()+runs[i+2].str.trim();
+        end=at(runs[i+2])[0]+runs[i+2].width;
+        right=runs[i+3];
+      }
+      // A space-separated superscript group is a single citation cluster.
+      // Do not join a following baseline quantity or a different text line.
+      if(prefix.endsWith('.')&&!suffix){
+        for(let j=i+1;j<runs.length&&j<i+10;j++){
+          const t=runs[j];
+          if(!/^\d{1,3}$/.test(t.str.trim())||Math.abs(t.height-small)>small*.15)break;
+          const [nx,ny]=at(t);
+          if(Math.abs(ny-y)>small*.2||nx-end<small*.08||nx-end>small)break;
+          number+=' '+t.str.trim();end=nx+t.width;right=runs[j+1];
+        }
+      }
+      const beforePunctuation=right&&/^\s*[.,;:，。；]/.test(right.str)&&Math.abs(at(right)[1]-ly)<=size*.35&&Math.abs(at(right)[0]-end)<=size*.8;
+      // Accept trailing citations after sentence punctuation, and
+      // multi-reference groups between words. A lone exponent is unsafe.
+      if(!beforePunctuation&&!/[.,;，]$/.test(prefix)&&!/[–−,-]/.test(number))continue;
+      if(!beforePunctuation&&/^\p{Lu}[\p{Ll}’'-]+,$/u.test(prefix)&&!/[,–−-]/.test(number))continue;
+      marks.set(p,suffix?{prefix,number,suffix}:{prefix,number});
     }
     return marks;
   }
   function lines(items,view,marks){
-    const parts=columnOrder(fragments(items,view,marks&&printedReferences(items,view)),view.width),out=[];
+    const parts=columnOrder(attachNumbers(fragments(items,view,marks&&printedReferences(items,view))),view.width),out=[];
     let previous;
     for(const p of parts){
       if(previous&&p.line===previous.line&&p.column===previous.column&&p.band===previous.band)

@@ -340,6 +340,10 @@ function formFontBounds(list,ops,V){
 }
 // Typesetting systems sometimes place a cropped prior PDF page as a figure.
 // Repeated prose at different positions or in two fonts is a signal to inspect the form clips.
+// A dense vector page can have hundreds of thousands of operations. The
+// visibility, drawing and path passes all reject lists over the same limit.
+// Remember that decision, never the list itself, for this exact text layer.
+const densePages=new WeakSet();
 async function printedTextItems(page,content,pdfjs){
  const {items}=content;
  if(items.length>MAX_TEXT_ITEMS)return items;
@@ -359,6 +363,7 @@ async function printedTextItems(page,content,pdfjs){
  if(!repeated)return items;
  const V=page.getViewport({scale:1}).transform;
  const list=await page.getOperatorList({annotationMode:pdfjs.AnnotationMode.DISABLE});
+ if(list.fnArray.length>MAX_OPS)densePages.add(content);
  const clips=formFontBounds(list,pdfjs.OPS,V);
  if(!clips)return items;
  return items.filter(item=>{
@@ -604,6 +609,27 @@ function normalized(rect,region){
  return {x:(rect.x0-region.x0)/w(region),y:(rect.y0-region.y0)/h(region),width:w(rect)/w(region),height:h(rect)/h(region)};
 }
 const journalIssueLine=/\bvol(?:ume)?\.?\s*\d+\s*[,·|]\s*(?:no\.?|issue)\s*\d+|第\s*\d+\s*卷\s*[,，·]?\s*第\s*\d+\s*期/i;
+// Justified headings sometimes have one PDF line per word. Recover only
+// large, widely spanning runs of aligned words, leaving body columns intact.
+function titleLines(lines,view){
+ const out=[];
+ for(let i=0;i<lines.length;){
+  const first=lines[i++],parts=[first.text];
+  let last=first;
+  if(first.size>=14&&first.y0<view.height*.42){
+   while(i<lines.length){
+    const word=lines[i],gap=word.x0-last.x1;
+    if(word.font!==first.font||Math.abs(word.size-first.size)>.5||Math.abs(word.base-first.base)>1||
+       gap<0||gap>first.size*1.85||word.x1>view.width||/@|https?:/i.test(word.text))break;
+    parts.push(word.text);last=word;i++;
+   }
+  }
+  if(parts.length>=3&&last.x1-first.x0>view.width*.6&&parts.every(s=>s.length<36)){
+   out.push({...first,x1:last.x1,text:parts.join(' ')});
+  }else out.push(...lines.slice(i-parts.length,i));
+ }
+ return out;
+}
 function cleanTitle(meta){
  const title=norm(meta?.metadata?.get?.('dc:title')||meta?.info?.Title||'');
  if(title.length<6||title.length>250||journalIssueLine.test(title)||/^(?:untitled|document|manuscript|microsoft word)$/i.test(title)||/\.pdf$/i.test(title))return '';
@@ -674,7 +700,7 @@ async function scan(file,options={}){
     if(!legendStart&&lines.some(l=>/^(?:figure (?:legends|captions)|图注)(?:[.:：])?$/i.test(l.text.trim())))legendStart=pg;
     here=captions(lines,viewport,words,headingStyles,!!legendStart);
     let displayList;
-    if(here.length&&usedDrawings<graphicLimit&&!(page.rotate%360)&&text.items.length<=MAX_TEXT_ITEMS){
+    if(here.length&&!densePages.has(text)&&usedDrawings<graphicLimit&&!(page.rotate%360)&&text.items.length<=MAX_TEXT_ITEMS){
      try{
       displayList=await page.getOperatorList({annotationMode:pdfjs.AnnotationMode.DISABLE});
       const visible=formFontBounds(displayList,pdfjs.OPS,viewport.transform);
@@ -705,7 +731,8 @@ async function scan(file,options={}){
     }
     if(pg===1&&documentTitle)documentTitle=verifiedTitleEncoding(documentTitle,lines);
     if(pg===1&&!documentTitle){
-     const pool=lines.filter(l=>l.y0>viewport.height*.035&&l.y0<viewport.height*.42&&
+     const headings=titleLines(lines,viewport);
+     const pool=headings.filter(l=>l.y0>viewport.height*.035&&l.y0<viewport.height*.42&&
       (l.text.length>16||(l.text.match(/\p{Script=Han}/gu)||[]).length>=8)&&l.text.length<210&&
       !journalIssueLine.test(l.text)&&!/https?:|@|doi:|copyright|journal of|submitted/i.test(l.text));
      pool.sort((a,b)=>b.size-a.size||a.y0-b.y0);
@@ -713,9 +740,10 @@ async function scan(file,options={}){
       const first=pool[0], parts=[first.text];
       let last=first;
       // Consecutive title lines must share type size and a column or centre line.
-      for(const line of lines.slice(lines.indexOf(first)+1)){
-       if(parts.length>=4 || Math.abs(line.size-first.size)>first.size*.06 ||
-          line.base-last.base<first.size*.65 || line.base-last.base>first.size*1.65)break;
+      for(const line of headings.slice(headings.indexOf(first)+1)){
+       const continuation=line.font===first.font&&Math.abs(line.x0-first.x0)<2&&/^\p{Ll}/u.test(line.text);
+       if(parts.length>=(continuation?6:4) || Math.abs(line.size-first.size)>first.size*.06 ||
+          line.base-last.base<first.size*.65 || line.base-last.base>first.size*(continuation?2.05:1.65))break;
        const aligned=Math.abs(line.x0-first.x0)<first.size ||
          Math.abs(line.x0+line.x1-first.x0-first.x1)<2*first.size;
        if(!aligned || line.text.length<3 || /@|https?:/i.test(line.text) || parts.join(' ').length+line.text.length>240)break;
@@ -741,7 +769,7 @@ async function scan(file,options={}){
      continue;
     }
     let objects=[],curvePaths=[];
-    if(usedDrawings<graphicLimit&&((page.rotate??0)%360===0)&&text.items.length<=MAX_TEXT_ITEMS){
+    if(!densePages.has(text)&&usedDrawings<graphicLimit&&((page.rotate??0)%360===0)&&text.items.length<=MAX_TEXT_ITEMS){
      usedDrawings++;
      try{
       const list=displayList||await page.getOperatorList({annotationMode:pdfjs.AnnotationMode.DISABLE});
@@ -981,7 +1009,8 @@ async function scan(file,options={}){
    }
    finally{
     if(page)try{page.cleanup();}catch{}
-    if(!signal?.aborted)options.onProgress?.({page:pg,total:Math.min(pageCap,pdf.numPages),figures:figures.length});
+    if(!signal?.aborted)options.onProgress?.({page:pg,total:Math.min(pageCap,pdf.numPages),figures:figures.length,
+      firstCaptionPage:figures[0]?.captionPage});
     if(performance.now()-lastYield>48){await new Promise(done=>setTimeout(done,0));lastYield=performance.now()}
    }
   }
@@ -1171,14 +1200,23 @@ async function scan(file,options={}){
       fontClips.set(n,formFontBounds(list,pdfjs.OPS,view.transform));
      }
      const clips=fontClips.get(n);
+     // A journal footer may repeat the entire title. Resolve that specific
+     // ambiguity by visible type size and position, never by stream order.
+     const titles=n===1&&next>=0&&text===compact(documentTitle)?[]:null;
      let common=null,largest=0;
      for(let at=first;at>=0;at=stream.indexOf(text,at+text.length)){
       const line=openingLine(at,clips);
       if(!line)continue;
-      if(next<0||clips)return normalized(line,pageBox);
+      if(titles)titles.push(line);
+      else if(next<0||clips)return normalized(line,pageBox);
       largest=Math.max(largest,area(line));
       common=common?{x0:Math.max(common.x0,line.x0),y0:Math.max(common.y0,line.y0),
        x1:Math.min(common.x1,line.x1),y1:Math.min(common.y1,line.y1)}:line;
+     }
+     if(titles?.length){
+      const top=titles.filter(l=>l.y0<view.height*.45);
+      if(top.length===1&&titles.every(l=>l===top[0]||
+        (l.y0>view.height*.8&&l.y1-l.y0<(top[0].y1-top[0].y0)*.8)))return normalized(top[0],pageBox);
      }
      // Two superimposed text layers can describe the very same printed line.
      if(common&&area(common)>=.74*largest)return normalized(common,pageBox);

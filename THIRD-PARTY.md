@@ -2,7 +2,7 @@
 
 **Sample paper.** Jan Niklas Böhm, Philipp Berens and Dmitry Kobak, *Attraction–Repulsion Spectrum in Neighbor Embeddings*, Journal of Machine Learning Research 23(95), 2022. The PDF includes the authors’ CC BY 4.0 notice on its first page. The tour cover, bilingual screen recordings, one-minute product films and demonstration slides use Figure 6. The films, tours and hotspot animations also show Figure 8 with crops and interactive annotations. The README includes excerpts of the tour and screen captures of the live reader. The evidence maps and panel callouts are captures of the reader. The downloadable example slides add a reading note and link to page 10 of the public PDF. The bundled PDF is shown as received. [Article](https://www.jmlr.org/papers/v23/21-0055.html) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
-**PDF display and fonts.** PDF.js, character maps, bundled PDF fonts and JPEG 2000 support retain the licenses in [dist/vendor/pdf](dist/vendor/pdf).
+**PDF display and fonts.** PDF.js, character maps and bundled PDF fonts retain the licenses in [dist/vendor/pdf](dist/vendor/pdf). The on-demand OpenJPEG, JBIG2 and QCMS modules come from [pdfjs-dist 5.6.205](https://registry.npmjs.org/pdfjs-dist/5.6.205) with their [licenses](dist/vendor/pdf/wasm).
 
 **On-device translation.** The Bergamot translator and the Mozilla English–Chinese translation models are bundled for local use. The project URLs, model version and file hashes are recorded in [SOURCES.txt](dist/vendor/bergamot/SOURCES.txt) and [models.json](dist/vendor/bergamot/models.json). [Translator license](dist/vendor/bergamot/LICENSE) · [Mozilla model repository](https://github.com/mozilla/firefox-translations-models/tree/e7957fc407441a5e3e35bbcbf9d60d9b35764618)
 
