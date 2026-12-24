@@ -305,3 +305,20 @@ const measuredTime='The week 6 temperature value was the primary surrogate endpo
 const measuredQ=Q.resolve({rows:[{page:1,text:measuredTime}],aims:[{text:measureGoal,quote:measureGoal,role:'aim',page:2}]});
 assert.match(measuredQ.text,/week 6 temperature value/);
 assert.equal(measuredQ.sources[0].quote,measuredTime.slice(0,-1));
+const objectiveWith=(text,extras=[],title='')=>Q.resolve({title,
+  rows:[{text:title,page:1},{text,page:1},...extras.map(text=>({text,page:2}))],
+  aims:[{text,quote:text,page:1,role:'aim'}]});
+const surgicalAim='This research was designed to investigate the use of DRI to predict recovery in patients undergoing surgery.';
+const timing=['The disease risk index (DRI) was assessed. High preoperative DRI scores predicted recovery.'];
+const timed=objectiveWith(surgicalAim,timing);
+assert.match(timed.text,/Can the preoperative disease risk index predict/);
+assert.equal(timed.sources[0].quote,'preoperative DRI scores');
+assert.doesNotMatch(objectiveWith(surgicalAim,[...timing,'Postoperative DRI was also measured.']).text,/preoperative|postoperative/i);
+const trialObjective='The study aimed to evaluate the effectiveness of the exercise program, implemented among adolescents, in reducing back pain and discomfort.';
+const trialHeading='Effects of exercise on chronic back pain among adolescents: a randomized controlled trial';
+assert.match(objectiveWith(trialObjective,[],trialHeading).text,/reducing chronic back pain/);
+assert.doesNotMatch(objectiveWith(trialObjective,[],trialHeading.replace('adolescents','adults')).text,/reducing chronic/);
+const pairObjective='The purpose of our study was to compare the effectiveness of RE and Senso in reducing errors during data collection.';
+const variants=['Le dispositif sensoriel (Senso).','Remote equipment (RE) and sensorium (Senso) were compared.'];
+assert.match(objectiveWith(pairObjective,variants).text,/and sensorium compare/);
+assert.match(objectiveWith(pairObjective,[...variants,'Remote equipment (RE) and sensometry (Senso)']).text,/and Senso compare/);

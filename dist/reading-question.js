@@ -601,8 +601,9 @@
   }
   // Expand only definitions actually present in the front matter. A single
   // code can have several meanings, and group labels/units must survive.
-  function definitions(rows,wanted){
+  function definitions(rows,wanted,question){
     const known=new Map();
+    const paired=new Map();
     for(const [page,lines] of earlyPages(rows)){
       const body=lines.join(' ').replace(/\s+/g,' ');
       for(const hit of body.matchAll(/ \(([A-Z]{2,7}|[A-Z][a-z]{3,7})\)/g)){
@@ -619,6 +620,16 @@
             (code.length===3&&parts.length===2&&initials===code[0]+code[2]&&parts[0].slice(1).toUpperCase().includes(code[1]));
           if(!valid||full.length<=code.length+2)continue;
           const source={page,quote:full+hit[0],check:'source'};
+          // In bilingual abstracts a short label can have two spellings.
+          // Disambiguate only via the exact pair used in the comparison.
+          if(size===1&&/^[A-Z][a-z]+$/.test(code)){
+            const pair=body.slice(0,hit.index-full.length).match(/\(([A-Z]{2,7})\) (and|versus) $/);
+            if(pair&&question.includes(' '+pair[1]+' '+pair[2]+' '+code+' ')){
+              const prev=paired.get(code);
+              if(prev===undefined)paired.set(code,{full,source:{...source,quote:pair[0]+source.quote},other:pair[1]});
+              else if(norm(prev?.full)!==norm(full))paired.set(code,null);
+            }
+          }
           const old=known.get(code);
           // A trailing plural on an otherwise identical multiword definition
           // does not introduce a second meaning. Keep the first verbatim form.
@@ -630,12 +641,39 @@
         }
       }
     }
+    for(const [code,pair] of paired)if(pair&&known.get(pair.other)&&known.get(code)===null)
+      known.set(code,pair);
     return known;
   }
   // Qualifiers must describe the same endpoint or comparison. Keep a second
   // passage for each added fact and never extract a result as a premise.
-  function qualify(item,rows){
+  function qualify(item,rows,title){
     const text=item.text;
+    // Carry a condition subtype from a verified title only when both the
+    // population and the unqualified outcome match the objective verbatim.
+    const subtype=title?.match(/\bon ((?:non-?specific|chronic|acute|recurrent|persistent|idiopathic) ([a-z -]{3,38})) (among|in) ([a-z -]{3,45})(?=:|$)/i);
+    const outcome=subtype&&' '+subtype[2]+' ';
+    if(subtype&&/how effective is /i.test(text)&&text.includes(' '+subtype[3]+' '+subtype[4]+' in ')&&
+       !text.includes(subtype[1])&&text.includes(outcome)&&
+       / in (?:reducing|preventing|improving)(?: perceived)?$/.test(text.slice(0,text.indexOf(outcome)))){
+      const proof=titleEvidence(title,rows);
+      if(proof.quote)return supported(text.replace(' '+subtype[2]+' ',' '+subtype[1]+' '),item,proof)||item;
+    }
+    // A predictor's measurement window need not be in the aim itself.
+    // Read just the time-qualified label, never the direction or effect.
+    const predictor=text.match(/^Can ([A-Z]{2,7}) predict .+ in patients undergoing .+\?$/);
+    if(predictor){
+      const when=new Map();
+      const pattern=new RegExp('\\b(preoperative|intraoperative|postoperative|baseline|admission|discharge) '+predictor[1]+'\\b(?: (?:scores?|values?|levels?|measurements?)\\b)?','gi');
+      for(const [page,lines] of earlyPages(rows)){
+        for(const m of lines.join(' ').matchAll(pattern))
+          if(m[0].split(' ')[1]===predictor[1])when.set(m[1].toLowerCase(),{page,quote:m[0],check:'source'});
+      }
+      if(when.size===1&&when.values().next().value.quote.split(' ').length===3){
+        const [time,proof]=when.entries().next().value;
+        return supported(text.replace(/^Can /,'Can the '+time+' '),item,proof)||item;
+      }
+    }
     const surrogate=text.match(/^Can (.{3,70}) serve as .+ surrogate (?:endpoint|marker)\b/i);
     const benchmark=text.match(/^How do (.+? methods) compare in (.+, and which factors .+)$/i);
     const ensemble=text.match(/^How can (.{2,40}) be used for estimation of (.{4,115}) ensemble analyses on (.{2,35} scales)\?$/i);
@@ -655,10 +693,10 @@
   function resolve(input){
     let result=core(input)||{text:'Central question pending',en:'Central question pending',zh:'核心科学问题待确认',unresolved:true};
     if(result.unresolved||result.en||han(result.text))return result;
-    result=qualify(result,input.rows||[]);
+    result=qualify(result,input.rows||[],input.title);
     const wanted=new Set(result.text.match(/\b(?:[A-Z]{2,7}|[A-Z][a-z]{3,7})\b(?![‑-]| v\d)/g)||[]);
     if(!wanted.size)return result;
-    const defs=definitions(input.rows||[],wanted);
+    const defs=definitions(input.rows||[],wanted,result.text);
     for(const [code,def] of defs){
       if(!def)continue;
       const present=norm(result.text).includes(norm(def.full));
