@@ -401,3 +401,14 @@ const inline=study('Variation in song rate across bird populations',[
 ]);
 assert.match(inline.q.text,/Which factors are associated with variation in song rate/);
 assert.equal(inline.aim.filter(a=>a.listed&&a.quote.includes(')')).length,2);
+const marine=study('Habitat structure and movement',[
+  'Introduction',
+  'Against this background, we aim to examine the relationship between local rainfall and movement patterns in coastal communities.',
+  'We address the following questions: (i) How does rainfall vary across study sites? (ii) Is distance associated with elevation?'
+]);
+assert.equal(marine.aim.filter(a=>a.listed).length,2);
+assert.match(marine.q.text,/relationship between local rainfall and movement patterns/);
+const population=study('Correlates of participation among older adults',[
+  'The purpose of this study was to identify the behavioral and environmental correlates of participation among older adults.'
+]);
+assert.match(population.q.text,/associated with participation among older adults/);

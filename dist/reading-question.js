@@ -516,6 +516,21 @@
     const goals=aims.filter(n=>!n.role||/^(?:aim|reviewAim|question|scope)$/.test(n.role));
     const firstAim=goals[0];
     if(firstAim){
+      const correlates=firstAim.text.match(/\b(?:identify|examine|explore|assess|investigate|determine) (?:the )?(?:[^.;:]{3,126} )?correlates of ([^.;:]{5,135})\.$/i);
+      if(correlates){
+        let target=correlates[1];
+        // Preserve a frequency qualifier from the title only on matching
+        // populations and the same activity.
+        const same=headline&&headline.match(/^correlates of ((?:regular|frequent|infrequent) participation in (.+?) among (.+?))(?::|$)/i);
+        if(same&&target.toLowerCase()===(same[2].replace(/s$/i,'')+' participation among '+same[3]).toLowerCase())
+          return supported('What factors are associated with '+same[1]+'?',firstAim,evidence);
+        return supported('What factors are associated with '+target+'?',firstAim);
+      }
+      const pair=firstAim.text.match(/^We (?:aim(?:ed)?|seek|sought|set out) to (?:examine|explore|assess|investigate|determine|quantify) the (?:relationship|association|link) between (.{3,72}?) and (.{4,137}?)(?: to (?:broaden|advance|enhance|improve) our understanding of .+)?\.$/i);
+      if(pair){
+        const q=supported('What is the relationship between '+pair[1]+' and '+pair[2]+'?',firstAim);
+        if(q)return q;
+      }
       const factors=firstAim.text.match(/^The (?:main |primary )?(?:aim|purpose|objective) of (?:this|the present|our) study (?:was|is) to identify (?:proximate |underlying |key )?factors that (?:influence|affect|explain) (variation in [^.!?]{7,161})\.$/i);
       if(factors)return supported('Which factors are associated with '+factors[1]+'?',firstAim);
       const shared=(firstAim.quote||firstAim.text).match(/\bunified (?:model(?:l?ing)? )?framework for (.{4,60}?) and (.{2,60}?), under the assumption that only data for the (former|latter) (?:is|are) available\.$/i);

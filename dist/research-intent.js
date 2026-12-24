@@ -83,9 +83,10 @@
       const part=continued?body.slice(0,800):anchor?body.slice(anchor.index+anchor[0].length,anchor.index+1700):body;
       if(!continued&&!anchor&&!/\bRQ\s*1\b/i.test(part))continue;
       if(anchor&&/\b(?:previous|earlier|prior) (?:study|studies|research|work) [^.!?]{0,90}$/i.test(body.slice(0,anchor.index)))continue;
-      const list=/(?:^|\s)(\(?RQ\s*\d[a-z]?\)?[.:\-–]?|\(\d\)|\d[.):]?|[•–—])\s*((?:what|how|why|where|which|when|can|could|does|do|did|is|are|will|to what extent|in what ways)\b[^?!]{14,360}\?)/gi;
+      const list=/(?:^|\s)(\(?RQ\s*\d[a-z]?\)?[.:\-–]?|\(\d\)|\d[.):]?|\(?(?:i{1,3}|iv|vi?)\)|[•–—])\s*((?:what|how|why|where|which|when|can|could|does|do|did|is|are|will|to what extent|in what ways)\b[^?!]{14,360}\?)/gi;
       for(const m of part.matchAll(list)){
         const q=m[2],item=/RQ/i.test(m[1]);
+        if(/i|v/i.test(m[1])&&!out.length&&!/^\(?i\)$/i.test(m[1]))continue;
         if(continued&&(+m[1].match(/\d/)?.[0]!==out.length+1||!overlap(q,words)))break;
         if(!item&&!anchor&&!continued||barred.test(q)||/(?<!\bvs)(?<!\be\.g)(?<!\bi\.e)\.\s+[A-Z][a-z]{3}/.test(q)||/^\w+ (?:you|your)\b/i.test(q))continue;
         if(!anchor&&!continued&&(!overlap(q,words)||/\b(?:prior|previous|earlier) (?:studies|work|research)\b/i.test(part.slice(Math.max(0,m.index-105),m.index))))continue;
@@ -131,6 +132,9 @@
       const front=intro||!method.test(s.section)&&!method.test(s.part)&&(s.page<=pages||s.declared);
       const score=overlap(text,words);
       if(front&&!commentary&&!negativeResult(text)){
+        const purpose=text.match(/^(?:(?:against this background|in this context|with (?:these|those) considerations in mind|to this end|therefore|accordingly),? )?(we (?:aim(?:ed)?|seek|sought|set out) to (?:identify|investigate|evaluate|assess|examine|explore|determine|quantify|compare|test) .{14,310}\.)$/i);
+        if(missing&&purpose&&!prior.test(text)&&(intro||s.page<=2)&&!/\b(?:Table|Fig(?:ure)?\.?)\s+\d/i.test(text))
+          candidates.push({text:purpose[1][0].toUpperCase()+purpose[1].slice(1),quote:text,page:s.page,role:'aim',check:'source',score:14+score});
         // An explicit paper-wide framework takes priority over a local
         // "to address this" step buried in a later methods section.
         if(/^(?:in (?:this|our) (?:work|study|paper),? )?we (?:provide|propose|develop|present|introduce) (?:a|an) (?:new |novel )?unified (?:model(?:l?ing)? )?framework for [^.!?]{8,190}\.$/i.test(text)&&score){

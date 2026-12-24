@@ -434,6 +434,21 @@ export async function translatePassage(original,from,translate,{field='auto'}={}
 // evidence of a null effect.
 function contextualChinese(s,text){
   let t=text.replace(/([\u3400-\u9fff])\s+(?=[\u3400-\u9fff])/gu,'$1');
+  if(/\bsports groups?\b/i.test(s))t=t.replace(/参与运动组|参与体育团体/g,'参加体育团体活动').replace(/参加体育团体(?!活动)/g,'参加体育团体活动');
+  if(/\bcorrelates of\b/i.test(s))t=t.replace(/的相关性知之甚少/g,'的相关因素知之甚少');
+  if(/\bdiel (?:movement|migration|activity)\b/i.test(s))
+    t=t.replace(/死亡(运动|移动|迁移|活动)/g,'昼夜$1').replace(/昼夜运动模式/g,'昼夜移动模式');
+  if(/\b(?:seascapes?|reefs?|parrotfishes)\b/i.test(s)){
+    if(/\bparrotfish(?:es)?\b/i.test(s))t=t.replace(/鹦鹉鱼/g,'鹦嘴鱼');
+    if(/\bseascape structure\b/i.test(s))t=t.replace(/海景结构/g,'海洋景观格局');
+    if(/\bbetween seascape structure and diel movement patterns of\b/i.test(s))
+      t=t.replace(/系统中([^，。]{1,18})的海洋景观格局与昼夜移动模式/g,'系统中海洋景观格局与$1的昼夜移动模式');
+    if(/\bfunctional group\b/i.test(s))t=t.replace(/官能群/g,'功能群');
+  }
+  if(/\b(?:life history traits|habitat fragmentation)\b/i.test(s))
+    t=t.replace(/个人以及人口/g,'个体及种群').replace(/能源预算/g,'能量收支').replace(/生命史特征/g,'生活史特征');
+  if(/\bspatial distribution as self-organized spatial structures\b/i.test(s))
+    t=t.replace(/种群动态和空间分布作为模型物种的自组织空间结构/g,'模型物种的种群动态及其自组织形成的空间分布');
   if(/\breceptive (?:language|vocabulary|grammar)\b/i.test(s)){
     t=t.replace(/(?:接受|接收)(?:性|的)?语言(?:分数|评分|得分)/g,'语言理解得分')
       .replace(/(?:接受|接收)(?:性|的)?词汇和语法/g,'词汇和语法理解')
@@ -685,6 +700,13 @@ async function relationChinese(s,translate,field){
     const outcome=measure?'提示'+await noun(measure[2])+'加重的'+await noun(measure[1])+'变化':await noun(time[1]);
     return '在对'+await noun(time[7])+'为期'+duration+'年的观察中，'+outcome+'与'+activity(time[3],time[4])+'、'+activity(time[5],time[6])+(time[2]?'显著':'')+'相关。';
   }
+  const correlates=s.match(/^The (?:purpose|aim|objective) of (?:this|our) study (?:was|is) to (?:identify|examine|investigate) the ([a-z ,\-]{3,166}) correlates of (.{3,63}) among (.{3,63})\.$/i);
+  if(correlates){
+    const types={demographic:'人口学',biological:'生物学','demographic and biological':'人口学和生物学',psychosocial:'心理社会',behavioral:'行为',behavioural:'行为','social and cultural':'社会文化',environmental:'环境',socioeconomic:'社会经济',clinical:'临床'};
+    const parts=correlates[1].toLowerCase().split(/, (?:and )?/);
+    if(parts.every(k=>Object.hasOwn(types,k)))
+      return '本研究旨在确定'+await noun(correlates[3])+await noun(correlates[2])+'与哪些'+parts.map(k=>types[k]).join('、')+'因素相关。';
+  }
   const both=s.match(/^Can a unified framework support both (.{3,60}?) and (.{2,60}?) using only data for (.{3,60})\?$/);
   if(both&&[both[1],both[2]].includes(both[3]))
     return '仅用'+await noun(both[3])+'的数据，能否在同一框架下同时实现'+await noun(both[1])+'和'+await noun(both[2])+'？';
@@ -761,6 +783,7 @@ async function relationChinese(s,translate,field){
     const symbol=raw.match(/ \([A-Z]{1,8}\)$/)?.[0]||'';
     const name=raw.slice(0,raw.length-symbol.length);
     const k=name.toLowerCase();
+    if(k==='sports group participation')return '参加体育团体活动'+symbol;
     const nlp={'generic summarization':'通用摘要生成','query-focused summarization':'面向查询的摘要生成',queries:'查询',documents:'文档',summaries:'摘要'};
     if(Object.hasOwn(nlp,k))return nlp[k]+symbol;
     if(/^meerkats?$/.test(k))return '狐獴';
