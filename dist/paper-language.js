@@ -37,7 +37,43 @@
   }
   const cache=new Map(),ready=new Map(),bindings=new WeakMap();
   const retryMessages=new Map();
+  // While the Chinese model downloads, readers see the English source and
+  // one quiet progress line beside the language switch.
+  const expected=new Map(),received=new Map();
+  let status,statusDelay,statusTimer=0,statusSince=0;
+  function statusNode(){
+    if(status?.isConnected)return status;
+    const group=document.querySelector('[data-language-switch]');
+    if(!group)return null;
+    status=document.createElement('span');status.className='paper-language-status';
+    status.setAttribute('role','status');status.hidden=true;
+    const label=document.createElement('span'),bar=document.createElement('i');
+    bar.setAttribute('aria-hidden','true');bar.append(document.createElement('b'));
+    status.append(label,bar);group.before(status);return status;
+  }
+  function percent(){
+    let total=0,got=0;
+    for(const [url,size] of expected){total+=size;got+=Math.min(size,received.get(url)||0)}
+    return total?Math.min(100,Math.floor(got/total*100)):null;
+  }
+  function drawStatus(){
+    statusTimer=0;
+    const busy=ReaderLanguage.current==='zh'&&!!document.querySelector('[data-paper-translation][aria-busy=true]');
+    if(!busy){clearTimeout(statusDelay);statusDelay=0;statusSince=0;if(status)status.hidden=true;return}
+    if(!statusSince)statusSince=Date.now();
+    // A cached model translates within a moment: do not flash the line.
+    if(Date.now()-statusSince<900){if(!statusDelay)statusDelay=setTimeout(()=>{statusDelay=0;scheduleStatus()},950);return}
+    const node=statusNode();if(!node)return;
+    const pct=percent(),loading=pct!==null&&pct<100;
+    const text=loading?'中文译文准备中 '+pct+'%':'正在译为中文…';
+    if(node.firstChild.textContent!==text)node.firstChild.textContent=text;
+    node.classList.toggle('paper-language-loading',loading);
+    node.lastChild.firstChild.style.width=(loading?pct:100)+'%';
+    node.hidden=false;
+  }
+  function scheduleStatus(){if(!statusTimer)statusTimer=setTimeout(drawStatus,120)}
   function downloadProgress(url,bytes,finished){
+    if(expected.has(url)){received.set(url,finished?expected.get(url):bytes);scheduleStatus()}
     if(!retryMessages.size||!url.includes('model.enzh.'))return;
     const mb=Math.floor(bytes/1048576);
     const text=finished?'正在翻译此处…':mb?'正在下载中文翻译模型 · 已接收 '+mb+' MiB':'正在下载中文翻译模型…';
@@ -49,7 +85,9 @@
       engine=runtime().then(async({BatchTranslator})=>{
         const model=new BatchTranslator({registryUrl:new URL('vendor/bergamot/models.json',base).href,workers:1,downloadTimeout:150000,cacheSize:0,useNativeIntGemm:false});
         model.backing.onprogress=downloadProgress;
-        await model.backing.registry;
+        const registry=await model.backing.registry;
+        for(const entry of registry)if(entry.from==='en'&&entry.to==='zh')
+          for(const file of Object.values(entry.files))if(file?.name&&file.size>0)expected.set(file.name,file.size);
         return model;
       });
       const active=engine;active.catch(()=>{if(engine===active)engine=null});
@@ -139,7 +177,9 @@
       el.textContent=ReaderLanguage.current==='zh'?(identifier(source)||source):source;el.lang=ReaderLanguage.current==='zh'?'zh-CN':'en';el.removeAttribute('aria-busy');return;
     }
     if(ready.has(keyFor(source))){el.textContent=ready.get(keyFor(source));el.lang='zh-CN';el.removeAttribute('aria-busy');return;}
-    el.lang=binding.showSource?'en':'zh-CN';el.textContent=binding.showSource?source:again?'正在重试…':'正在生成中文…';el.setAttribute('aria-busy','true');
+    const retrying=again&&!binding.showSource;
+    el.lang=retrying?'zh-CN':'en';el.textContent=retrying?'正在重试…':source;el.setAttribute('aria-busy','true');
+    scheduleStatus();
     if(again&&!binding.showSource&&!el.matches('option')){
       const message=document.createElement('span');message.textContent='正在重试…';
       el.replaceChildren(message);retryMessages.set(el,message);
@@ -155,16 +195,17 @@
     }).catch(error=>{if(current()&&el.isConnected&&ReaderLanguage.current==='zh'){
       report(error,'paper');
       binding.button?.remove();binding.button=null;
-      el.textContent=binding.showSource||el.matches('option')?source:'';
+      el.textContent=source;el.lang='en';
       retryControl(el,binding,'error');
       if(binding.showSource)el.dataset.sourcePending='原文 · 中文待重试';
     }}).finally(()=>{
       if(current()){clearTimeout(binding.timer);retryMessages.delete(el);el.removeAttribute('aria-busy')}
+      scheduleStatus();
     });
   }
   function bind(el,source,{showSource=false}={}) {
     if(!el||!source)return el;
-    clear(el);el.textContent=ReaderLanguage.current==='zh'&&needsText(source)?identifier(source)||ready.get(keyFor(source))||(showSource?source:'正在生成中文…'):source;delete el.dataset.sourceText;
+    clear(el);el.textContent=ReaderLanguage.current==='zh'&&needsText(source)?identifier(source)||ready.get(keyFor(source))||source:source;delete el.dataset.sourceText;
     bindings.set(el,{source,showSource});el.dataset.paperTranslation='';
     queueMicrotask(()=>{if(el.isConnected&&bindings.get(el)?.source===source)refresh(el)});
     return el;
@@ -173,6 +214,7 @@
     const binding=bindings.get(el);clearTimeout(binding?.timer);binding?.button?.remove();bindings.delete(el);
     retryMessages.delete(el);
     delete el.dataset.translationRetry;delete el.dataset.paperTranslation;delete el.dataset.sourcePending;el.removeAttribute('aria-busy');
+    if(binding)scheduleStatus();
   }
   function retry(target){
     if(target){if(bindings.has(target)&&target.hasAttribute('data-translation-retry'))refresh(target,true);return}
@@ -183,10 +225,13 @@
     field=next;document.querySelectorAll('[data-paper-translation]').forEach(el=>refresh(el));
     document.dispatchEvent(new Event('paper-field-change'));
   }
-  document.addEventListener('reader-language-change',()=>document.querySelectorAll('[data-paper-translation]').forEach(el=>{
-    if(ReaderLanguage.current==='en')el.lang='en';
-    refresh(el);
-  }));
+  document.addEventListener('reader-language-change',()=>{
+    document.querySelectorAll('[data-paper-translation]').forEach(el=>{
+      if(ReaderLanguage.current==='en')el.lang='en';
+      refresh(el);
+    });
+    scheduleStatus();
+  });
   // A discarded document releases its dedicated translation worker. Starting
   // another asynchronous teardown in pagehide can interrupt an active batch.
   window.PaperLanguageText={bind,clear,translate:urgent,report,chinese,retry,prioritizeLabels,glossary,science,setField,get field(){return field}};

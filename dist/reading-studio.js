@@ -242,9 +242,26 @@
       openPanel(id,letter){if(id)select(id);[...tabs.querySelectorAll('.frw-panel-tab')].find(b=>b.dataset.panel?.toUpperCase()===letter.toUpperCase())?.click()}});
     const deck=ReadingDeck.mount({workbench,model,paper,state,save,render,desk:panelDesk,overview:map.overview,changed:()=>drawBasket()});
     let followed='';
+    // Every figure is already a slide. Say which one, open it, or put a deleted one back.
+    const toSlides=el('button','st-figure-slide');toSlides.type='button';toSlides.hidden=true;
+    headingText.append(toSlides);
+    function drawToSlides(){
+      const n=followed?deck.figureAt(followed):null;
+      toSlides.hidden=n===null;
+      toSlides.classList.toggle('st-in-deck',n>0);
+      if(n>0){PaperUI.set(toSlides,'已在讲稿第 '+n+' 页','Slide '+n+' in your deck');toSlides.title=t('打开讲稿的这一页','Open this slide')}
+      else{PaperUI.set(toSlides,'加入汇报','Add to slides');toSlides.title=t('把整张图放回讲稿','Put this figure back in the deck')}
+    }
+    toSlides.addEventListener('click',()=>{
+      if(!followed)return;
+      if(deck.figureAt(followed)>0){deck.focusFigure(followed);show('story')}
+      else{deck.addFigure(followed);drawToSlides()}
+    });
+    document.addEventListener('reader-language-change',drawToSlides);
+    undo.push(()=>document.removeEventListener('reader-language-change',drawToSlides));
     function follow(){
       const id=track?.querySelector('.lens-cell[aria-current=true]')?.dataset.figure;
-      if(!id||id===followed)return;followed=id;literature.select(figureById.get(id));map.mark(id);
+      if(!id||id===followed)return;followed=id;literature.select(figureById.get(id));map.mark(id);drawToSlides();
     }
     if(track){const m=new MutationObserver(follow);m.observe(track,{subtree:true,attributes:true,attributeFilter:['aria-current']});undo.push(()=>m.disconnect())}
     follow();
@@ -289,6 +306,7 @@
     const count=q('.basket-count');
     q('.basket-export')?.before(button('basket-story','编辑讲稿','Edit deck',()=>show('story')));
     function drawBasket(){
+      drawToSlides();
       if(!shell||!count)return;
       const n=Number(count.textContent)||0,old=shell.basketCount.textContent;
       const real=q('.slide-basket').hidden?0:n;
@@ -312,6 +330,7 @@
       story.hidden=next!=='story';
       if(next==='story')deck.show(story);else deck.hide();
       if(next==='map')requestAnimationFrame(()=>map.show());
+      if(next==='read')drawToSlides();
       shell?.draw();
     }
     workbench.dataset.view='read';

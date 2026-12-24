@@ -105,6 +105,32 @@
       const off=e=>{if(!pop.contains(e.target)&&e.target!==anchor){pop.remove();document.removeEventListener('pointerdown',off,true)}};
       document.addEventListener('pointerdown',off,true);
     }
+    // A figure's page in the talk. Before the deck is first opened, this is the
+    // page the default talk would give it; nothing is saved by asking.
+    function figureAt(id){
+      if(!byId.has(id))return null;
+      // A copy, merged with panels added since the deck was last opened.
+      const list=Array.isArray(state.deck)?state.deck.filter(s=>s&&s.id&&(!s.figure||byId.has(s.figure))):
+        S().skeleton({title:'',question:'',figures,titleOf:f=>f.label,zh:false});
+      S().merge(list,state.queue||[]);
+      return list.findIndex(s=>s.kind==='figure'&&s.figure===id)+1;
+    }
+    // Put a deleted figure back where the paper has it: before its own panels,
+    // otherwise after the figure that precedes it.
+    function addFigure(id){
+      const f=byId.get(id);if(!f)return 0;
+      ensure();
+      if(!figureAt(id)){
+        const order=new Map(figures.map((x,i)=>[x.id,i])),list=deck();
+        let at=list.findIndex(s=>s.figure===id);
+        if(at<0)at=list.findLastIndex(s=>s.figure&&order.get(s.figure)<order.get(id))+1;
+        if(at<=0)at=Math.min(2,list.length);
+        list.splice(at,0,S().slide('figure',{figure:id,title:titleOf(f)}));keep();
+        if(t(1,0)===1)translateTitles();
+      }
+      return figureAt(id);
+    }
+    function focusFigure(id){ensure();const s=deck().find(x=>x.kind==='figure'&&x.figure===id);if(s)open=s.id}
     function remove(s){
       const at=deck().indexOf(s);deck().splice(at,1);
       if(s.kind==='panel')desk.removeSlide(s.key);
@@ -221,7 +247,7 @@
         draw();
       },
       hide(){flush();host?.replaceChildren();host=null},
-      talk,count(){return Array.isArray(state.deck)&&state.deck.length?state.deck.length:(state.queue||[]).length},
+      talk,figureAt,addFigure,focusFigure,count(){return Array.isArray(state.deck)&&state.deck.length?state.deck.length:(state.queue||[]).length},
       destroy(){flush();window.removeEventListener('pagehide',flush);document.removeEventListener('paste',onPaste);for(const u of urls.values())u.then(URL.revokeObjectURL,()=>{})}
     };
   }
