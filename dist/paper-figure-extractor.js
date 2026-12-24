@@ -630,10 +630,16 @@ function titleLines(lines,view){
  }
  return out;
 }
+// Production filenames and the journal's article-type label are not titles.
+const articleLabel=/^[^\p{L}\p{N}]*(?:(?:original |full[- ]length )?(?:research |scientific |review )?article|original research|case (?:report|study)|short communication|research (?:paper|report)|editorial|review)(?:\s*[,|·]\s*[^:!?]{2,80})?$/iu;
 function cleanTitle(meta){
- const title=norm(meta?.metadata?.get?.('dc:title')||meta?.info?.Title||'');
- if(title.length<6||title.length>250||journalIssueLine.test(title)||/^(?:untitled|document|manuscript|microsoft word)$/i.test(title)||/\.pdf$/i.test(title))return '';
- return title;
+ for(const candidate of [meta?.metadata?.get?.('dc:title'),meta?.info?.Title]){
+  const title=norm(candidate);
+  if(title.length<6||title.length>250||journalIssueLine.test(title)||articleLabel.test(title)||
+     /^(?:untitled|document|manuscript|microsoft word)$/i.test(title)||/\.(?:pdf|dvi|tex|ps|eps|docx?)$/i.test(title))continue;
+  return title;
+ }
+ return '';
 }
 function verifiedTitleEncoding(title,lines){
  if(!/[ÂÃÎÏâ]/u.test(title))return title;
@@ -734,10 +740,22 @@ async function scan(file,options={}){
      const headings=titleLines(lines,viewport);
      const pool=headings.filter(l=>l.y0>viewport.height*.035&&l.y0<viewport.height*.42&&
       (l.text.length>16||(l.text.match(/\p{Script=Han}/gu)||[]).length>=8)&&l.text.length<210&&
-      !journalIssueLine.test(l.text)&&!/https?:|@|doi:|copyright|journal of|submitted/i.test(l.text));
+      !journalIssueLine.test(l.text)&&!articleLabel.test(l.text)&&!/https?:|@|doi:|copyright|journal of|submitted/i.test(l.text));
      pool.sort((a,b)=>b.size-a.size||a.y0-b.y0);
      if(pool.length){
-      const first=pool[0], parts=[first.text];
+      // A leading mathematical symbol can give a continuation line a slightly
+      // larger measured size. Rewind only over an aligned, unfinished line.
+      let first=pool[0];
+      for(let k=0;k<3;k++){
+       const prev=headings[headings.indexOf(first)-1];
+       if(!prev||!pool.includes(prev)||Math.abs(prev.size-pool[0].size)>prev.size*.06||
+          first.base-prev.base<prev.size*.65||first.base-prev.base>prev.size*1.65||
+          !/(?:\b(?:a|an|the|and|or|of|to|for|in|with|using|on|by|from|between)|[:,–—])$/i.test(prev.text)||
+          (Math.abs(prev.x0-first.x0)>=prev.size&&Math.abs(prev.x0+prev.x1-first.x0-first.x1)>=2*prev.size)||
+          (prev.text+' '+first.text).length>240)break;
+       first=prev;
+      }
+      const parts=[first.text];
       let last=first;
       // Consecutive title lines must share type size and a column or centre line.
       for(const line of headings.slice(headings.indexOf(first)+1)){
@@ -1203,23 +1221,31 @@ async function scan(file,options={}){
      // A journal footer may repeat the entire title. Resolve that specific
      // ambiguity by visible type size and position, never by stream order.
      const titles=n===1&&next>=0&&text===compact(documentTitle)?[]:null;
-     let common=null,largest=0;
+     let common=null,envelope=null,largest=0,shortest=Infinity;
      for(let at=first;at>=0;at=stream.indexOf(text,at+text.length)){
       const line=openingLine(at,clips);
       if(!line)continue;
       if(titles)titles.push(line);
       else if(next<0||clips)return normalized(line,pageBox);
       largest=Math.max(largest,area(line));
+      shortest=Math.min(shortest,h(line));
+      envelope=envelope?unite(envelope,line):line;
       common=common?{x0:Math.max(common.x0,line.x0),y0:Math.max(common.y0,line.y0),
        x1:Math.min(common.x1,line.x1),y1:Math.min(common.y1,line.y1)}:line;
      }
      if(titles?.length){
       const top=titles.filter(l=>l.y0<view.height*.45);
       if(top.length===1&&titles.every(l=>l===top[0]||
-        (l.y0>view.height*.8&&l.y1-l.y0<(top[0].y1-top[0].y0)*.8)))return normalized(top[0],pageBox);
+        (l.y0>view.height*.8&&h(l)<h(top[0])*.8)||
+        (l.y0>view.height*.45&&h(l)<h(top[0])*.6&&w(l)<w(top[0])*.65)))return normalized(top[0],pageBox);
      }
      // Two superimposed text layers can describe the very same printed line.
      if(common&&area(common)>=.74*largest)return normalized(common,pageBox);
+     // The same paragraph can also be embedded with a sub-line offset.
+     // Highlight both possible baselines only for a long, identical passage
+     // at the same horizontal position. Separate occurrences stay ambiguous.
+     if(text.length>=80&&envelope&&h(envelope)<1.8*shortest&&w(common)>.95*w(envelope))
+       return normalized(envelope,pageBox);
     }
     const lines=positions(content,view,false,fontClips.get(n)),values=lines.map(l=>compact(l.text));
     // Match a unique sequence near the start of the cited passage, even mid-line.

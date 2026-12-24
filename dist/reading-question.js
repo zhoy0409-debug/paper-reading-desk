@@ -9,6 +9,7 @@
   const lower=s=>/^[A-Z][a-z]+\s+[A-Z][a-z]+(?:\s|$)/.test(s)?s.replace(/\b[A-Z][a-z]+\b/g,w=>w.toLowerCase()):s;
   const midSentence=s=>s.replace(/^(?:A|An|The|Single|Image|Optical|Thermal|Clinical|Cellular|Neuronal|Pharyngeal|Molecular|Structural|Physical|Mechanical|Microglial|Drought|Community|Dynamic|Polarization|Ultrasound|Iron|Respiratory|Rehabilitation|Semi|High)\b/,w=>w.toLowerCase());
   const phrase=s=>midSentence(s.replace(/\b(?:After|Using|During|Among|Across|And|With|On|Of|In|For|From|To|By|The|Or|Between|As|Multi|Total|Two|Changes|Effects|Applications|Methods|Analyses|Analysis|Analytics|Therapy|Survivors)\b/g,w=>w.toLowerCase()));
+  const inContext=(s,body)=>phrase(s).replace(/^[A-Z][a-z]+(?=\s|$)/,word=>new RegExp('\\b'+word.toLowerCase()+'\\b').test(body)?word.toLowerCase():word);
   // Prefer capitalization found in running text over capitalization from title case.
   function titleCase(t,rows){
     if(han(t)||/[?？]/.test(t))return t;
@@ -119,8 +120,10 @@
     let m;
     if(m=t.match(/^(?:a |an )?(?:pilot |feasibility )?(?:study|trial) of (.+?) (for|in|among) (.+?): (?:a |an )?case[- ]series\b/i))
       return 'What was observed with '+phrase(m[1])+' '+m[2].toLowerCase()+' '+phrase(m[3])+' in this case series?';
-    if(m=t.match(/^(.+?): (?:a |an )?case report\b/i))
-      return 'What does this case report describe about '+phrase(m[1])+'?';
+    if(m=t.match(/^(.+?) (?:in|for) (?:the )?(?:treatment|management) of (.+?): (?:a |an )?case (report|series)\b/i))
+      return 'What outcomes were observed with '+phrase(m[1])+' for '+phrase(m[2])+' in this case '+m[3].toLowerCase()+'?';
+    if(m=t.match(/^(.+?): (?:a |an )?case (report|series)\b/i))
+      return 'What was observed in this case '+m[2].toLowerCase()+' of '+phrase(m[1])+'?';
     if(m=t.match(/^(.+?): (?:a |an )?(?:study )?protocol for (?:a |an )?(?:systematic|scoping) review\b/i))
       return 'How will the review assess '+phrase(m[1])+'?';
     if(m=t.match(/^development of (.+?): (?:a )?feasibility study\b/i))
@@ -164,17 +167,35 @@
   function fromAim(text){
     const t=clean(text).replace(/^(?:objectives?|aims?|purpose|research questions?)\s*:\s*/i,'').replace(/^(?:here|herein|in (?:this|the present) (?:paper|work|study|article|report))\s*,?\s+/i,'');
     if(han(t)||/[?？]$/.test(t))return relation(t);
-    const stem=t.replace(/^(?:(?:we|(?:this|the present|our) (?:study|review|paper|research|work|analysis)) (?:also |further )?(?:aim(?:ed|s)? to |sought to |seek to |set out to |was designed to )?|(?:the |our )(?:major |main |primary )?(?:aim|objective|purpose|goal).{0,60}?\b(?:was|is) to |to (?:better )?)/i,'');
+    const stem=t.replace(/^(?:(?:we|(?:this|the present|the|our) (?:study|review|paper|research|work|analysis)) (?:also |further )?(?:aim(?:ed|s)? to |sought to |seek to |set out to |was designed to )?|(?:the |our )(?:major |main |primary )?(?:aim|objective|purpose|goal).{0,60}?\b(?:was|is) to |to (?:better )?)/i,'');
     const subject=stem.replace(/^(?:study|studied|examin(?:e|es|ed)|investigat(?:e|es|ed)|evaluat(?:e|es|ed)|assess(?:es|ed)?|determin(?:e|es|ed)|explor(?:e|es|ed)|understand|test(?:s|ed)?|compar(?:e|es|ed)|quantif(?:y|ied)|clarif(?:y|ied)|ask(?:s|ed)?|analy[sz](?:e|es|ed)|confirm(?:s|ed)?)\s+/i,'')
       .split(/,? (?:and|but) (?:we )?(?:looked|searched|found|reported|identified|investigated|evaluated|showed|examined|tested|measured)\b/i)[0];
     if(subject===stem)return '';
-    if(/^whether\s/i.test(subject)&&!/^whether (?:it|they|these|this|there)\b/i.test(subject))return 'Is there evidence that '+subject.slice(8)+'?';
+    if(/^(?:whether|if)\s/i.test(subject)){
+      if(/^(?:whether|if) (?:it|they|these|this|there)\b/i.test(subject))return '';
+      return 'Is there evidence that '+subject.replace(/^(?:whether|if) /i,'')+'?';
+    }
     let m;
+    if(m=subject.match(/^the ability of (.{2,110}?) to ((?:measure|estimate|detect|quantify|predict|assess|distinguish|identify|monitor|discriminate|classify|differentiate) .+)$/i))
+      return 'How well can '+phrase(m[1])+' '+m[2]+'?';
+    if(m=subject.match(/^the (source|origin|nature|severity|frequency|prevalence|magnitude) and (magnitude|severity|extent|frequency|impact|duration) of (.+)$/i))
+      return 'What are the '+m[1]+' and '+m[2]+' of '+m[3]+'?';
+    if(m=subject.match(/^the accuracy of (.+?) (?:relevant to|relative to|against|compared (?:with|to)) (.+?) ((?:during|among|in) .+)$/i))
+      return 'How accurate is '+phrase(m[1])+' '+m[3]+' compared with '+m[2]+'?';
+    if(m=subject.match(/^the effectiveness of (.+?), (?:implemented|tested|evaluated) ((?:among|in) .+?), in (reducing|preventing|improving) (.+)$/i))
+      return 'How effective is '+m[1]+' '+m[2]+' in '+m[3]+' '+m[4]+'?';
+    if(m=subject.match(/^(?:the )?(?:effects?|impact) of (.+?) on (.+?) ((?:while|during) .+?) (?:when )?compared (?:to|with) (.+)$/i))
+      return 'Compared with '+m[4]+', what is the effect of '+m[1]+' '+m[3]+' on '+m[2]+'?';
+    if(m=subject.match(/^the (?:utility|use|value) of (.+?) as (an? [\w-]+ surrogate (?:endpoint|marker) for .+?) in (?:an? |the )?.+?(?:analysis|review|study) (?:using|of|among) (?:available )?(?:data from )?(.+? patients? .+)$/i))
+      return 'Can '+phrase(m[1])+' serve as '+m[2]+' in '+m[3]+'?';
     if(m=subject.match(/^(?:the )?(.+? profile) by (.+?) in (.+?), and the (?:influence|effect|impact) of (.+?) on (.+)$/i))
       return 'What is the '+m[1]+' in '+m[3]+', and how is '+m[4]+' related to '+m[5]+'?';
     if(/^compar/i.test(stem)&&(m=subject.match(/^the (efficacy|effectiveness|accuracy|safety) of (.+?) and (.+?) (in|for|against) (.+)$/i)))
       return 'How do '+m[2]+' and '+m[3]+' compare '+m[4]+' '+m[5]+'?';
-    if(m=subject.match(/^(?:the )?use of (.+?) to predict (.+)$/i))return 'Can '+m[1]+' predict '+m[2]+'?';
+    if(m=subject.match(/^(?:the )?use of (.+?) to predict (.+)$/i)){
+      const predictor=m[1].replace(/^([A-Z][a-z]+)(.*\b(?:index|scale|score|ratio|model) \([A-Z]+\))$/,(_,first,rest)=>'the '+first.toLowerCase()+rest);
+      return 'Can '+predictor+' predict '+m[2]+'?';
+    }
     if(m=subject.match(/^the (?:difference patterns|patterns|differences) of (.+?) between (.+?) and (.+?),? and between \2 and (.+)$/i)){
       // A shared comparison group can be stated once. Never drop parenthetical
       // labels or units: these may be the only distinction between two groups.
@@ -198,6 +219,137 @@
     if(/^compar/i.test(stem)&&/ and /i.test(subject)||/^the (?:competing|different|alternative)\b/i.test(subject))return 'How do '+subject+' compare?';
     return '';
   }
+  // When combining a title and an objective, keep both source locations.
+  function supported(text,source,extra){
+    if(!usable(text))return;
+    const node={...source,text};
+    if(extra?.quote&&extra.quote!==source.quote)
+      node.sources=[...(source.sources||[]),{page:extra.page,quote:extra.quote,check:extra.check}];
+    return node;
+  }
+  function planned(title,evidence,aims){
+    const suffix=title.match(/^(.+?)\s*[:–—]\s*(?:a |an |the )?((?:(?:trial|study|review) )?protocol\b.*)$/i);
+    const prefix=title.match(/^(protocol (?:for|of) .{2,150}?\b(?:study|trial|review)): (.+)$/i);
+    if(!suffix&&!prefix||/[?？]/.test(title))return;
+    const topic=inContext(suffix?suffix[1]:prefix[2],aims.map(n=>n.text).join(' ')),design=suffix?suffix[2]:prefix[1];
+    const kind=/\breview\b/i.test(design)?'review':/\btrial\b/i.test(design)?'trial':'study';
+    const effects=topic.match(/^(?:the )?(?:effects?|impact|influence) of (.+?) on (.+)$/i);
+    for(const n of aims){
+      const goal=clean(n.quote||n.text);
+      if(overlap(goal,topic)<2)continue;
+      const comparison=goal.match(/\bcompare (?:the )?(?:effectiveness|efficacy|effects?) of (?:different |various )?(.+?) (?:in (?:improving|reducing|preventing)|on) (.+?)(?: in this population)?$/i);
+      if(comparison&&norm(topic).includes(norm(comparison[1]))){
+        const q=supported('How will the '+kind+' compare '+topic+' in terms of '+comparison[2]+'?',n,evidence);
+        if(q)return q;
+      }
+      const control=goal.match(/\bcompared (?:with|to) (.{3,80})$/i);
+      if(control&&effects&&!/\b(?:vs\.?|versus|compar\w+)\b/i.test(topic)){
+        const q=supported('How will the '+kind+' compare '+effects[1]+' with '+control[1]+' in terms of '+effects[2]+'?',n,evidence);
+        if(q)return q;
+      }
+    }
+    return supported('How will the '+kind+' assess '+(effects?'the effect of '+effects[1]+' on '+effects[2]:topic)+'?',evidence);
+  }
+  function specificAim(n,title,evidence){
+    const t=clean(n.text);
+    const quote=clean(n.quote||t);
+    let m;
+    // A method clause can lead into the objective. Keep suspended hyphens
+    // (e.g. short- and long-term) by using the source clause, not reflowed text.
+    if((m=quote.match(/\bwe (?:used|applied|developed) (.{2,100}?\b(?:model|simulation)\b.*?) to (?:examine|assess|study|investigate) the effects? of (.+?) on (.+)$/i))&&
+        /\b(?:computational|modelling|modeling|simulation)\b/i.test(title)&&overlap(quote,title)>=2){
+      const headline=title.match(/^(?:the )?effects? of (.+?) on (.+?):/i);
+      const subject=headline&&overlap(headline[1],m[2])>=2?headline[1]:m[2];
+      return supported('In the model, what is the effect of '+subject+' on '+m[3]+'?',n,evidence);
+    }
+    const monitoring=title.match(/^(.+?) monitoring of (.+)$/i);
+    if(monitoring&&(m=t.match(/\b(?:ability|capacity) of (.+?) to (.+?) during (.+)$/i))&&
+        norm(m[1]).startsWith(norm(monitoring[1]))&&overlap(m[3],monitoring[2])>=1)
+      return supported('How well can '+phrase(monitoring[1])+' '+m[2]+' during '+monitoring[2]+'?',n,evidence);
+    const mechanism=title.match(/^(.+?) mechanisms? (?:governing|underlying|mediating) .+? in (.+)$/i);
+    if(mechanism&&(m=t.match(/\b(?:investigating|studying|understanding|examine|investigate) the (?:molecular |cellular )?mechanisms? of (.+?) in (.+)$/i))&&
+       norm(mechanism[2]).startsWith(norm(m[2]))&&overlap(title,m[1])>0)
+      return supported('What '+phrase(mechanism[1])+' mechanisms underlie '+m[1]+' in '+mechanism[2]+'?',n,evidence);
+    const site=title.match(/^(.+?) in (.{3,60}?) of (.+?):/i);
+    if(site&&(m=t.match(/\b(?:difference patterns|patterns|differences) of (.+?) (?:detected|measured|estimated|assessed) by (.+?) between (.+?) and (.+?),? and between \3 and (.+)$/i))&&
+       norm(m[1])===norm(site[1])){
+      const metric=phrase(site[1])+' in '+site[2];
+      const plural=/s$/i.test(site[1]);
+      return supported('How '+(plural?'do ':'does ')+metric+' in '+m[3]+' compare with '+(plural?'those':'that')+' in '+m[4]+' and '+m[5]+' on '+m[2]+'?',n,evidence);
+    }
+    if((m=t.match(/\b(?:evaluate|assess|compare) (?:the use of )?(?:data from )?(.+?) (?:vs\.?|versus) (.+?) to (?:improve|develop|compare|build) (?:risk )?prediction models? for (.+)$/i))&&overlap(t,title)>=2)
+      return supported('How do data from '+m[1]+' and '+m[2]+' compare for predicting '+m[3]+'?',n,evidence);
+    const bench=title.match(/^((?:an? |the )?.+? (?:testbench|apparatus|platform|instrument|sensor|device|system)) (for .+)$/i);
+    if(bench&&/\b(?:describe|describes|present|presents) (?:the )?(?:overall )?(?:setup|design|construction) and (?:the )?calibration\b/i.test(t))
+      return supported('How is '+(/^(?:an?|the) /i.test(bench[1])?'':'the ')+phrase(bench[1])+' designed and calibrated '+phrase(bench[2])+'?',n,evidence);
+    const tool=title.match(/^([\w.+-]{2,32}(?: v[\d.]+)?): .+? (?:package|toolkit|software|tool|library|framework|platform) (?:to|for) /i);
+    if(tool&&(m=t.match(/\b(?:examples|experiments|demonstrations|applications|capabilities)\b[^.]{0,90}?, including (?:the )?(estimation|analysis|measurement|simulation|visualization|prediction|classification) of (.{4,140})$/i))&&
+        norm(t).includes(norm(tool[1].split(' ')[0])))
+      return supported('How can '+tool[1]+' be used for '+m[1]+' of '+m[2]+'?',n,evidence);
+    if((m=title.match(/^(?:the )?crystal structure of (.+)$/i))&&/\b(?:describe|report|present) the synthesis and (?:crystal )?structure\b/i.test(t))
+      return supported('How was '+m[1]+' synthesized, and what is its crystal structure?',n,evidence);
+    if((m=title.match(/^(?:systematic )?benchmarking of (.+?) (?:for|in) (.+)$/i))&&
+      /\bfactors (?:contributing to|influencing|affecting|explaining) (?:the )?performance (?:variance|variation|differences)\b/i.test(t))
+      return supported('How do '+phrase(m[1])+' compare in '+m[2]+', and which factors explain differences in performance?',n,evidence);
+  }
+  function designQuestion(title,evidence,gaps){
+    let m;
+    if(m=title.match(/^(.+?) (?:in|for) (?:the )?(?:treatment|management) of (.+?): (?:a |an )?case (report|series)\b/i)){
+      for(const g of gaps.filter(x=>x.role==='gap')){
+        const outcome=clean(g.quote||g.text).match(/\b(?:unclear|unknown|uncertain) whether .{2,70}? (?:affects|influences|improves|changes) (?:the )?([^.,;?!]{3,65})$/i);
+        if(outcome&&overlap(g.text,title)>=2)
+          return supported('What did this case '+m[3].toLowerCase()+' show about '+outcome[1]+' with '+phrase(m[1])+' for '+phrase(m[2])+'?',evidence,g);
+      }
+    }
+    if(m=title.match(/^(?:the )?(?:effects?|impact|influence) of (.+?) on (.+?): (?:an? )?(?:retrospective |prospective |population-based )*(?:observational|cohort|cross-sectional|case[ -]control) study\b/i))
+      return supported('What is the association between '+phrase(m[1])+' and '+phrase(m[2])+'?',evidence);
+    if(m=title.match(/^(.+?) (?:and|versus|vs\.?) (.+?): (?:a |an )?(commentary|perspective|editorial)\b/i))
+      return supported('How does the '+m[3].toLowerCase()+' relate '+phrase(m[1])+' to '+phrase(m[2])+'?',evidence);
+  }
+  function earlyPages(rows){
+    const pages=new Map();
+    for(const r of rows){
+      if(r.page>3)break;
+      if(!pages.has(r.page))pages.set(r.page,[]);
+      pages.get(r.page).push(r.text);
+    }
+    return pages;
+  }
+  // A short title can omit part of the scope. Read only explicit descriptions
+  // on a single early page, and keep the title's population or method.
+  function scopeQuestion(title,evidence,rows){
+    const findings=title.match(/^(.+?) findings (after|during|following) (.+?): /i);
+    const application=title.match(/^(.{3,110}?) in the (.{4,100})$/i);
+    const technique=title.match(/^(.+?) (?:using|with|via) (.{4,90})$/i);
+    if(!findings&&!application&&!technique)return;
+    for(const [page,lines] of earlyPages(rows)){
+      const body=lines.join(' ').replace(/\s+/g,' ');
+      for(const hit of body.matchAll(/\b(?:This review (?:illustrates|describes|summari[sz]es)|(?:the|our) (?:aim|objective|purpose) of (?:this|the present) (?:study|work) (?:was|is) to|We report the (?:development|design)) [^.!?]{10,330}\./gi)){
+        const quote=hit[0],source={page,quote,check:'source'};
+        if(overlap(quote,title)<2)continue;
+        let m,q;
+        if(findings&&(m=quote.match(/^This review \S+ (.{2,55}?) (?:observed|detected|seen) (?:using|on|with) (.{2,80}?) (?:at|in) (.{4,95}?)(?: levels)?\.$/i))&&norm(m[2]).startsWith(norm(findings[1])))
+          q='What '+m[1]+' in '+m[3]+' can '+phrase(findings[1])+' reveal '+findings[2].toLowerCase()+' '+phrase(findings[3])+'?';
+        if(application&&/\b(?:synthesis and characteri[sz]ation of|synthesi[sz]e and characteri[sz]e) /i.test(quote)&&overlap(application[1],quote)>=1&&overlap(application[2],quote)>=1)
+          q='How was '+(/^(?:a|an|the) /i.test(application[1])?'':'the ')+phrase(application[1])+' synthesized and characterized for '+application[2]+'?';
+        // Require a reported measurement before adding a performance question.
+        const task=q?.includes('characterized for ')&&application&&application[2].match(/^(adsorption|absorption|removal|degradation|detection|conversion) of (.{3,80})$/i);
+        if(task){
+          const verb={adsorption:'adsorb',absorption:'absorb',removal:'remove',degradation:'degrade',detection:'detect',conversion:'convert'}[task[1].toLowerCase()];
+          for(const [p,abstract] of earlyPages(rows)){
+            const measure=abstract.find(t=>/\b(?:maximum|measured|observed|experimental|average) (?:[\w-]+ ){0,2}(?:capacity|efficiency|rate|sensitivity|yield)\b.{0,36}\d/i.test(t)&&overlap(t,task[1])>0);
+            const material=q.split('characterized for ')[0].replace(/ (Biocomposite|Composite|Polymer|Nanoparticles?|Membrane) /g,v=>v.toLowerCase());
+            const item=measure&&supported(material+'characterized, and how well did it '+verb+' '+task[2]+'?',source,evidence);
+            if(item&&item.sources){item.sources.push({page:p,quote:measure,check:'source'});return item}
+          }
+        }
+        if(technique&&(m=quote.match(/^We report the (?:development|design)(?: and \w+)? of ([^,.]{3,80}) for ((?:simultaneous|continuous|parallel|real-time|dynamic) [^,.]{4,100})[,.]/i))&&overlap(technique[1],m[2])>=2)
+          q='Can '+m[1]+' be used for '+m[2]+(/^dynamic /i.test(technique[1])&&!/\bdynamic\b/i.test(m[2])?' under dynamic conditions':'')+' with '+phrase(technique[2])+'?';
+        const result=supported(q,source,evidence);
+        if(result)return result;
+      }
+    }
+  }
   function titleEvidence(title,rows){
     const key=norm(title);
     if(key.length<8)return {};
@@ -219,13 +371,8 @@
   // Structured abstracts and secondary-language abstracts may be outside
   // the extracted outline. Only use complete, page-local statements of intent.
   function abstractQuestion(rows){
-    const pages=new Map();
-    for(const r of rows){
-      if(r.page>3)break;
-      pages.set(r.page,(pages.get(r.page)||'')+' '+r.text);
-    }
-    for(const [page,body] of pages){
-      const text=body.replace(/\s+/g,' ');
+    for(const [page,lines] of earlyPages(rows)){
+      const text=lines.join(' ').replace(/\s+/g,' ');
       for(const m of text.matchAll(/(?:^\s*|[.!?]\s+|\s(?=Objectives?:))((?:Objectives?:\s*(?:To |This research )|The (?:aim|purpose|objective) of (?:this|our) (?:study|review) (?:was|is) to |This (?:study|paper) aim(?:s|ed) to )[^!?]{12,300}?[.])(?=\s+(?:[A-Z]|$)|$)/g)){
         const q=fromAim(m[1]);
         if(usable(q))return {text:q,quote:m[1],page,check:'source'};
@@ -237,7 +384,7 @@
       }
     }
   }
-  function resolve({title='',rows=[],aims=[],gaps=[],checked,titleConfirmed=false}){
+  function core({title='',rows=[],aims=[],gaps=[],checked,titleConfirmed=false}){
     const evidence=titleEvidence(title,rows);
     if(checked?.en&&checked?.zh){
       const supporting=[];
@@ -256,7 +403,135 @@
     const headline=hasTitle&&titleCase(evidence.quote||title,rows);
     const question=hasTitle&&relation(headline);
     const topic=hasTitle&&topicQuestion(headline);
-    const candidates=aims.filter(n=>!n.role||/^(?:aim|reviewAim|question)$/.test(n.role)).map(n=>{
+    const goals=aims.filter(n=>!n.role||/^(?:aim|reviewAim|question|scope)$/.test(n.role));
+    for(const goal of goals){
+      let m;
+      if(m=goal.text.match(/\bwe (?:review and |systematically )?compare ([^.;]{5,90}? and [^.;]{4,68}?) (?:for|in) (.{6,130}?)\.$/i)){
+        const q=supported('How do '+m[1]+' compare for '+m[2]+'?',goal);
+        if(q)return q;
+      }
+      if(m=goal.text.match(/\bwe propose a (?:method|technique|approach) for (?:objectively )?(selecting|estimating|determining|calculating) (.{3,80}?) (?:from|using) (.{3,110}?)(?:, so that|[.;])/i)){
+        const action={selecting:'selected',estimating:'estimated',determining:'determined',calculating:'calculated'}[m[1].toLowerCase()];
+        const qualifier=/objectively/i.test(m[0])?' objectively':'';
+        const object=headline&&headline.match(/^a (?:method|technique|approach) for \w+ing (.{3,45}?) of (.{3,50})$/i);
+        const detail=object&&norm(object[1])===norm(m[2])?' of '+phrase(object[2]):'';
+        const q=supported('How can '+m[2]+detail+' be '+action+qualifier+' using '+m[3]+'?',goal,detail&&evidence);
+        if(q)return q;
+      }
+      if(m=goal.text.match(/^(?:we )?(?:aim|seek) to accelerate (.{4,90}?) by (?:removing|avoiding|eliminating) (?:the (?:need|requirement) to )?([^,;.]{5,65})/i)){
+        const more=goals.find(a=>a.page===goal.page&&/^we also .{0,65}more accurate\b/i.test(a.text));
+        if(more){
+          const notation=m[1].match(/ ([a-z]\([a-z]\))$/i);
+          const label=notation&&headline&&headline.match(/\b(?:the|an?) ([^,:]{4,75}(?:function|spectrum|distribution|coefficient))$/i);
+          const definition=label&&rows.filter(r=>r.page===goal.page).map(r=>r.text).join(' ').match(/\b(?:the|a) ([^,:]{4,75}(?:function|spectrum|distribution|coefficient)),?\s*([a-z]\([a-z]\))/i);
+          const term=definition&&norm(definition[1])===norm(label[1])&&norm(definition[2])===norm(notation[1]);
+          const object=term?m[1].replace(notation[1],'the '+label[1]):m[1];
+          const q=supported('How can '+object+' be made faster and more accurate?',goal,more);
+          if(q){if(term)(q.sources??=[]).push({page:goal.page,quote:definition[0],check:'source'});return q}
+        }
+      }
+      if(m=goal.text.match(/\b(?:test|determine|assess) (?:whether|if) (.{4,105}) affects (.{5,90})\.$/i)){
+        const group=rows.find(r=>r.page===goal.page&&/\bparticipants diagnosed with [^,;.]+? (?:underwent|were|received|completed) /i.test(r.text));
+        const details=group?.text.match(/\bparticipants diagnosed with ([^,;.]+?) (?:underwent|were|received|completed) /i);
+        const population=headline&&headline.match(/\b(?:in|among) ([\w -]{2,55} (?:individuals|patients|children|adults|participants))$/i);
+        const suffix=population?' in '+lower(population[1]):details?' in participants diagnosed with '+details[1]:'';
+        const q=supported('Does '+m[1]+' affect '+m[2]+suffix+'?',goal,population?evidence:group&&{page:group.page,quote:group.text});
+        if(q)return q;
+      }
+    }
+    const named=hasTitle&&headline.match(/^(.{2,50}): (?:an? )?.{0,40}(?:way|approach|method|strategy|technique) to prevent (.+) from (.+)$/i);
+    if(named)return supported('How can '+named[1]+' prevent '+phrase(named[2])+' from '+phrase(named[3])+'?',evidence);
+    const comment=aims.find(n=>n.role==='commentaryAim');
+    if(comment&&headline){
+      const perspective=comment.text.match(/from (?:a |an |the )?([a-z-]{4,28}) perspective/i);
+      const focus=title.match(/^what are the effects of (.{4,110}) (on|for|in) (.{4,70})\?/i);
+      if(focus&&perspective)return supported('What do the effects of '+focus[1].toLowerCase()+' '+focus[2].toLowerCase()+' '+focus[3].toLowerCase()+' mean for '+perspective[1]+'?',evidence,comment);
+    }
+    if(headline&&han(headline)&&/^用.+能怎样描述.+？$/u.test(question)){
+      const goal=goals.find(n=>/克服.{2,18}近似限制/.test(n.text));
+      if(goal)return supported(question.replace('能怎样描述','如何突破'+goal.text.match(/克服(.{2,18}近似)限制/)[1]+'的限制，描述'),evidence,goal);
+    }
+    if(headline&&!han(headline)){
+      if(/^What was observed with .+ in this case series\?$/i.test(topic)){
+        const duration=rows.find(r=>r.page===evidence.page&&/\b(?:intervention|sessions?)\b.+?\bfor \d+ (?:days|weeks|months)\b/i.test(r.text));
+        if(duration){
+          const span=duration.text.match(/\bfor (\d+ (?:days|weeks|months))\b/i)[1];
+          // Extract the endpoints without importing the direction of change.
+          const summary=rows.filter(r=>r.page===duration.page).map(r=>r.text).join(' ').replace(/(\p{Ll})- (?=\p{Ll})/gu,'$1');
+          const endpoints=summary.match(/\b(?:changes?|improvements?) in ([a-z -]{4,45}) \([^)]{3,40}\) and ([a-z -]{4,45}) \([^)]{3,45}\)/i);
+          if(endpoints){
+            const q=supported(topic.replace('What was observed with ','What changes in '+endpoints[1]+' and '+endpoints[2]+' were observed over '+span+' of '),evidence,{page:duration.page,quote:duration.text});
+            if(q){q.sources.push({page:duration.page,quote:endpoints[0],check:'source'});return q}
+          }
+          return supported(topic.replace('observed with ','observed over '+span+' of '),evidence,{page:duration.page,quote:duration.text,check:'source'});
+        }
+      }
+      const cases=headline.match(/^(.+?) in the (?:treatment|management) of (.+?): an? case report\b/i);
+      if(cases){
+        const abstract=rows.filter(r=>r.page===evidence.page).map(r=>r.text).join(' ');
+        const size=abstract.match(/this case report describes (two|three|four|five|\d{1,2}) patients\b/i);
+        const recovery=abstract.match(/\b(?:carried out|started|resumed|achieved|initiated|began) (early (?:functional |postoperative )?(?:exercise|mobilization|rehabilitation|ambulation))\b/i);
+        if(size&&recovery){
+          const q=supported('Was '+recovery[1]+' possible after '+phrase(cases[1])+' in the '+size[1]+' patients treated for '+phrase(cases[2])+'?',evidence,{page:evidence.page,quote:size[0]});
+          if(q){q.sources.push({page:evidence.page,quote:recovery[0],check:'source'});return q}
+        }
+      }
+      // Tie short resource and method titles to the stated purpose or
+      // limitation. Attach both sources so the added qualification is visible.
+      for(const goal of goals){
+        const resource=goal.role==='scope'&&headline.match(/^([a-z][\w.-]{1,32}): (.{4,85})$/i);
+        const use=resource&&goal.text.match(/(?:permits|enables|supports|facilitates) (.{4,90}?) (?:while|without|using|through)\b/i);
+        if(use&&norm(goal.text).includes(norm(resource[1]))){
+          const q=supported('How does '+resource[1]+' support '+use[1]+'?',goal,evidence);
+          if(q)return q;
+        }
+        const purpose=goal.text.match(/\b(?:aimed at|designed for) (?:elucidating|exploring|understanding) ([^.;]{5,110})[.]?$/i);
+        if(goal.role==='scope'&&purpose&&/\bdataset\b/i.test(headline)&&/\b(?:dataset|data resource)\b/i.test(goal.text)){
+          const samples=headline.match(/\bdataset (?:profiling|mapping|characterizing|describing) (.{4,76}?) in [^,;]{3,70}$/i);
+          const q=samples&&supported('How can data on '+samples[1]+' help investigate '+purpose[1]+'?',goal,evidence);
+          return q||supported('How can the dataset help investigate '+purpose[1]+'?',goal,evidence);
+        }
+      }
+      const tool=headline.match(/^([\w.+-]{2,32}): .+? (?:toolkit|package|software|library|tool) (?:to|for) /i);
+      const optics=headline.match(/^(.+? imaging) (?:with|via|using) (.+)$/i);
+      const selection=headline.match(/^(?:implementation of )?(.{3,85}?) based feature selection (?:approach |method )?to predict (.+)$/i);
+      for(const [page,lines] of earlyPages(rows)){
+        const body=lines.join(' ').replace(/\s+/g,' ');
+        const source=match=>({page,quote:match[0],check:'source'});
+        let m;
+        if(/^What data are available for imaging /i.test(topic)&&(m=body.match(/\bparticipants (?:received|underwent) [^.]{3,100} and completed ([a-z -]{3,40} (?:scales|questionnaires)) and ([\w -]{3,45} scans) before and after\b/i))){
+          const q=supported(topic.replace('What data are available for imaging ','How can data from '+m[1]+' and '+m[2]+' be used to study '),evidence,source(m));
+          if(q)return q;
+        }
+        if(tool&&(m=body.match(/(?:metric or )?distance functions? between ([^,.;]{4,90})[,.;]/i))&&overlap(m[1],headline)>=2)
+          return supported('How can '+tool[1]+' quantify distances between '+m[1]+'?',evidence,source(m));
+        if(optics&&(m=body.match(/\bwe (?:demonstrate|achieve|evaluate) (near[ -]diffraction[- ]limited|submicron|high[- ]resolution)[^.!?]{6,160}/i))&&overlap(headline,m[0])>=1)
+          return supported('Can '+phrase(optics[2])+' achieve '+m[1]+' '+phrase(optics[1])+'?',evidence,source(m));
+        if(selection&&(m=body.match(/\b(?:compared (?:with|to)|followed by) (?:the )?other (?:studied )?(?:FS|feature selection) (?:approaches|methods|techniques)/i)))
+          return supported('How does feature selection based on the '+phrase(selection[1])+' compare with other methods for predicting '+phrase(selection[2])+'?',evidence,source(m));
+        const applied=[question,topic].find(t=>/^How is .+ applied in /i.test(t));
+        if(applied&&(m=body.match(/\b(?:analysis|application|role|use|state) of [^.!?]{4,88} in the ([a-z -]{3,30}) context\b/i))&&overlap(m[0],headline)>=1)
+          return supported(applied.slice(0,-1)+' for '+m[1]+'?',evidence,source(m));
+      }
+      const apparatus=headline.match(/^(.+? (?:testbench|apparatus|instrument)) (for .+)$/i);
+      if(apparatus)for(const gap of gaps){
+        const target=gap.text.match(/\b(?:combination|requirements?) of measuring (.{4,80}?) dynamically with (low [a-z -]{4,40})[.]?$/i);
+        if(target&&overlap(headline,gap.text)>=1)
+          return supported('Can the '+phrase(apparatus[1])+' measure '+target[1].replace(/ (\u25e6|◦|°)/g,'°')+' dynamically with '+target[2]+'?',evidence,gap);
+      }
+      for(const goal of goals){
+        const inventory=goal.text.match(/\b(?:expand|build|compile) (?:an?|the) inventory of ([\w -]{5,100}?) (?:present )?in ([^,;]{3,65}?) and to (?:study|examine|explore) (.{4,60} interactions)\.?$/i);
+        if(inventory&&overlap(headline,goal.text)>=2)
+          return supported('Which '+inventory[1]+' occur in '+inventory[2]+', and what '+inventory[3]+' are observed?',goal,evidence);
+      }
+      const design=planned(headline,evidence,goals)||designQuestion(headline,evidence,gaps)||scopeQuestion(headline,evidence,rows);
+      if(design)return design;
+      for(const goal of goals){
+        const detail=specificAim(goal,headline,evidence);
+        if(detail)return detail;
+      }
+    }
+    const candidates=goals.filter(n=>n.role!=='scope').map(n=>{
       const q=fromAim(n.text);
       const primary=/^(?:(?:the |our )(?:major |main |primary )?(?:aim|objective|purpose|goal)|(?:we|this (?:study|paper|review)) aim|(?:objectives?|aims?|purpose)\s*:|本研究旨在|目的[：:])/i.test(n.text);
       const score=overlap(q,title)+Number(primary)*4;
@@ -265,8 +540,39 @@
     const purpose=candidates.find(v=>v.primary&&(/\b(?:benefits and (?:harms|risks)|intra-rater)\b/i.test(v.n.text)||/^(?:What|How)\b/.test(v.q)&&!usable(question)));
     const explicit=candidates.find(v=>/[?？]$/.test(v.n.quote||'')&&(overlap(v.q,title)>=2||han(v.q)&&han(title)));
     const why=candidates.find(v=>/^(?:Why\b|为何|为什么)/i.test(v.q)&&overlap(v.q,title)>=2);
-    const best=purpose||why||explicit;
-    if(best)return {...best.n,text:best.q};
+    const detailed=candidates.find(v=>(
+      overlap(v.q,title)>=2&&(
+        /^How (?:well can|accurate is|effective is) /i.test(v.q)||
+        /\b(?:surrogate endpoint|surrogate marker)\b/i.test(v.q)||/^Compared with /.test(v.q)
+      )||/^What are the (?:source|origin|nature|severity|frequency|prevalence|magnitude) and /i.test(v.q)
+    ));
+    const best=explicit||detailed||purpose||why;
+    if(best){
+      if(/^How effective is /i.test(best.q)&&/randomi[sz]ed controlled trial/i.test(headline)){
+        for(const [page,lines] of earlyPages(rows)){
+          const control=lines.join(' ').replace(/(\p{Ll})- (?=\p{Ll})/gu,'$1').match(/\brandomi[sz]ed (?:in)?to (?:one of )?(?:two )?groups[^.]{1,155}?\bcontrol (?:group )?(?:\([^)]{1,48}\) )?with ([a-z -]{4,65}?)(?= \(|[.;])/i);
+          if(control&&overlap(control[0],best.n.text)>=1&&best.q.length+control[1].length<219)
+            return supported('Compared with '+control[1]+', how'+best.q.slice(3),best.n,{page,quote:control[0],check:'source'});
+        }
+      }
+      return {...best.n,text:best.q};
+    }
+    if(headline&&usable(question)){
+      const claim=headline.match(predicate);
+      // The direction in a conclusion is not necessarily a premise of the study.
+      if(claim&&/^How does /i.test(question)&&
+        (gaps.some(n=>n.role==='gap')||rows.some(r=>r.page<=2&&/\b(?:we (?:show|found|find|demonstrate)|unclear|unknown|unresolved)\b/i.test(r.text)))){
+        const mechanism=gaps.find(g=>g.role==='gap'&&overlap(g.text,headline)>0&&
+          /\bmechanisms? (?:in [\w -]{2,45} )?(?:are|is|remain|remains) (?:unknown|unclear|poorly understood|to be (?:explored|elucidated))\b/i.test(g.text));
+        const paired=claim[3].match(/^([^,;]{3,72}) and (?:increases|decreases|enhances|promotes|suppresses|inhibits|reduces|improves|impairs) (.{4,96})$/i);
+        if(mechanism&&paired&&/^(?:increases|decreases|enhances|promotes|suppresses|inhibits|reduces|improves|impairs)$/i.test(claim[2])){
+          const neutral=supported('How does '+phrase(claim[1])+' affect '+paired[1]+' and '+paired[2]+', and what mechanisms are involved?',evidence,mechanism);
+          if(neutral)return neutral;
+        }
+        const finding=question.replace(/^How does /,'Does ');
+        return {...evidence,text:finding};
+      }
+    }
     if(usable(question))return {...evidence,text:question};
     if(usable(topic))return {...evidence,text:topic};
     if(candidates[0])return {...candidates[0].n,text:candidates[0].q};
@@ -277,8 +583,12 @@
       const first=rows.filter(r=>r.page===evidence.page).slice(0,18);
       const i=first.findIndex(r=>norm(title).endsWith(norm(r.text))&&norm(r.text).length>6);
       const other=clean(first[i+1]?.text);
-      if(i>=0&&/^[A-Z][^.;,:@]{8,100} and the [A-Z][^.;,:@]{4,100}$/.test(other))
-        return {text:'What is the relationship between '+other+'?',quote:other,page:evidence.page,check:'source'};
+      if(i>=0&&/^[A-Z][^.;,:@]{8,100} and the [A-Z][^.;,:@]{4,100}$/.test(other)){
+        const scope=aims.find(a=>a.role==='editorialScope');
+        const disease=scope?.quote.match(/\bem pacientes com doença de (\p{Lu}\p{L}{2,30}) (aguda|crônica)\b/iu);
+        const group=disease?' in patients with '+(/^aguda$/i.test(disease[2])?'acute ':'chronic ')+disease[1]+' disease':'';
+        return supported('What is the relationship between '+other+group+'?',{quote:other,page:evidence.page,check:'source'},disease&&scope);
+      }
     }
     for(const g of gaps.filter(n=>n.role==='gap')){
       const m=clean(g.text).match(/^(?:however,\s*)?(?:it (?:remains|is) (?:unclear|unknown) (?:whether|if) (.+)|(?:whether|if) (.+?) (?:is|remains) (?:unclear|unknown))$/i);
@@ -288,6 +598,129 @@
       }
     }
     return {text:'Central question pending',en:'Central question pending',zh:'核心科学问题待确认',unresolved:true};
+  }
+  // Expand only definitions actually present in the front matter. A single
+  // code can have several meanings, and group labels/units must survive.
+  function definitions(rows,wanted,question){
+    const known=new Map();
+    const paired=new Map();
+    for(const [page,lines] of earlyPages(rows)){
+      const body=lines.join(' ').replace(/\s+/g,' ');
+      for(const hit of body.matchAll(/ \(([A-Z]{2,7}|[A-Z][a-z]{3,7})\)/g)){
+        const code=hit[1];
+        if(!wanted.has(code))continue;
+        const words=body.slice(Math.max(0,hit.index-110),hit.index).trim().split(' ').slice(-7);
+        for(let size=1;size<=words.length;size++){
+          const full=words.slice(-size).join(' ');
+          if(!/^[A-Za-z][A-Za-z'’ ‑-]*$/.test(full))break;
+          const parts=full.split(/[ ‑-]+/);
+          const initials=parts.map(w=>w[0]).join('').toUpperCase();
+          const valid=initials===code||words.slice(-size).map(w=>w[0]).join('').toUpperCase()===code||
+            (size===1&&/^[A-Z][a-z]{3,7}$/.test(code)&&full.toLowerCase().startsWith(code.toLowerCase()))||
+            (code.length===3&&parts.length===2&&initials===code[0]+code[2]&&parts[0].slice(1).toUpperCase().includes(code[1]));
+          if(!valid||full.length<=code.length+2)continue;
+          const source={page,quote:full+hit[0],check:'source'};
+          // In bilingual abstracts a short label can have two spellings.
+          // Disambiguate only via the exact pair used in the comparison.
+          if(size===1&&/^[A-Z][a-z]+$/.test(code)){
+            const pair=body.slice(0,hit.index-full.length).match(/\(([A-Z]{2,7})\) (and|versus) $/);
+            if(pair&&question.includes(' '+pair[1]+' '+pair[2]+' '+code+' ')){
+              const prev=paired.get(code);
+              if(prev===undefined)paired.set(code,{full,source:{...source,quote:pair[0]+source.quote},other:pair[1]});
+              else if(norm(prev?.full)!==norm(full))paired.set(code,null);
+            }
+          }
+          const old=known.get(code);
+          // A trailing plural on an otherwise identical multiword definition
+          // does not introduce a second meaning. Keep the first verbatim form.
+          const a=norm(old?.full),b=norm(full);
+          const same=old&&(a===b||size>1&&(a+'s'===b||b+'s'===a));
+          if(old===undefined)known.set(code,{full,source});
+          else if(!same)known.set(code,null);
+          break;
+        }
+      }
+    }
+    for(const [code,pair] of paired)if(pair&&known.get(pair.other)&&known.get(code)===null)
+      known.set(code,pair);
+    return known;
+  }
+  // Qualifiers must describe the same endpoint or comparison. Keep a second
+  // passage for each added fact and never extract a result as a premise.
+  function qualify(item,rows,title){
+    const text=item.text;
+    // Carry a condition subtype from a verified title only when both the
+    // population and the unqualified outcome match the objective verbatim.
+    const subtype=title?.match(/\bon ((?:non-?specific|chronic|acute|recurrent|persistent|idiopathic) ([a-z -]{3,38})) (among|in) ([a-z -]{3,45})(?=:|$)/i);
+    const outcome=subtype&&' '+subtype[2]+' ';
+    if(subtype&&/how effective is /i.test(text)&&text.includes(' '+subtype[3]+' '+subtype[4]+' in ')&&
+       !text.includes(subtype[1])&&text.includes(outcome)&&
+       / in (?:reducing|preventing|improving)(?: perceived)?$/.test(text.slice(0,text.indexOf(outcome)))){
+      const proof=titleEvidence(title,rows);
+      if(proof.quote)return supported(text.replace(' '+subtype[2]+' ',' '+subtype[1]+' '),item,proof)||item;
+    }
+    // A predictor's measurement window need not be in the aim itself.
+    // Read just the time-qualified label, never the direction or effect.
+    const predictor=text.match(/^Can ([A-Z]{2,7}) predict .+ in patients undergoing .+\?$/);
+    if(predictor){
+      const when=new Map();
+      const pattern=new RegExp('\\b(preoperative|intraoperative|postoperative|baseline|admission|discharge) '+predictor[1]+'\\b(?: (?:scores?|values?|levels?|measurements?)\\b)?','gi');
+      for(const [page,lines] of earlyPages(rows)){
+        for(const m of lines.join(' ').matchAll(pattern))
+          if(m[0].split(' ')[1]===predictor[1])when.set(m[1].toLowerCase(),{page,quote:m[0],check:'source'});
+      }
+      if(when.size===1&&when.values().next().value.quote.split(' ').length===3){
+        const [time,proof]=when.entries().next().value;
+        return supported(text.replace(/^Can /,'Can the '+time+' '),item,proof)||item;
+      }
+    }
+    const surrogate=text.match(/^Can (.{3,70}) serve as .+ surrogate (?:endpoint|marker)\b/i);
+    const benchmark=text.match(/^How do (.+? methods) compare in (.+, and which factors .+)$/i);
+    const ensemble=text.match(/^How can (.{2,40}) be used for estimation of (.{4,115}) ensemble analyses on (.{2,35} scales)\?$/i);
+    if(ensemble)return {...item,text:'How can '+ensemble[1]+' generate ensemble estimates of '+ensemble[2]+' across '+ensemble[3]+'?'};
+    if(!surrogate&&!benchmark)return item;
+    for(const [page,lines] of earlyPages(rows)){
+      const body=lines.join(' ').replace(/(\p{Ll})- (?=\p{Ll})/gu,'$1');
+      let m,q;
+      if(surrogate&&(m=body.match(/\b(?:the )?((?:day|week|month|year) \d+ )([a-z -]{3,70}?) (concentration|level|score|value) was the primary surrogate (?:outcome|endpoint)\b/i))&&norm(m[2])===norm(surrogate[1]))
+        q=text.replace(surrogate[1],'the '+m[1]+m[2]+' '+m[3]);
+      if(benchmark&&(m=body.match(/\bwe (?:also )?included (?:two|three|four|five|several|\d+) ([\w-]+) based methods[^.;]{0,120}\bcomparison of ([\w-]+ methods)\b/i))&&norm(m[2])===norm(benchmark[1]))
+        q='How do '+benchmark[1]+' compare with '+m[1]+' methods in '+benchmark[2];
+      if(q&&usable(q))return supported(q,item,{page,quote:m[0],check:'source'});
+    }
+    return item;
+  }
+  function resolve(input){
+    let result=core(input)||{text:'Central question pending',en:'Central question pending',zh:'核心科学问题待确认',unresolved:true};
+    if(result.unresolved||result.en||han(result.text))return result;
+    result=qualify(result,input.rows||[],input.title);
+    const wanted=new Set(result.text.match(/\b(?:[A-Z]{2,7}|[A-Z][a-z]{3,7})\b(?![‑-]| v\d)/g)||[]);
+    if(!wanted.size)return result;
+    const defs=definitions(input.rows||[],wanted,result.text);
+    for(const [code,def] of defs){
+      if(!def)continue;
+      const present=norm(result.text).includes(norm(def.full));
+      if(!present&&result.text.includes('('+code+')'))continue;
+      const full=/^[A-Z][a-z]+[ -][a-z]/.test(def.full)?def.full[0].toLowerCase()+def.full.slice(1):def.full;
+      let expanded=present?result.text:result.text.replace(new RegExp('\\b'+code+'\\b'),full);
+      if(expanded.length>240&&/^[A-Z]{2,6}$/.test(code)){
+        // Drop optional parenthetical short forms only if a PDF-defined full
+        // name is already printed and the code is not used elsewhere.
+        expanded=expanded.replace(/ \(([A-Z]{2,6}s?)\)/g,(v,short,pos)=>{
+          const def=defs.get(short);
+          const initials=expanded.slice(0,pos).split(/[ -]/).slice(-short.replace(/s$/,'').length).map(x=>x[0]).join('').toUpperCase();
+          const spelled=def&&norm(expanded.slice(0,pos)).endsWith(norm(def.full))||initials===short.replace(/s$/,'');
+          return spelled&&expanded.split(short).length===2?'':v;
+        });
+      }
+      if(!present&&/\b(?:index|scale|model|score|ratio)$/i.test(full)&&result.text.startsWith('Can '+code+' '))
+        expanded=expanded.replace(/^Can /,'Can the ');
+      if(!usable(expanded))continue;
+      result.text=expanded;
+      const cited=[result,...(result.sources||[])].some(x=>norm(x.quote).includes(norm(def.full)));
+      if(!cited)result.sources=[...(result.sources||[]),def.source];
+    }
+    return result;
   }
   const api={resolve};
   if(typeof module==='object'&&module.exports)module.exports=api;else globalThis.ReadingQuestion=Object.freeze(api);

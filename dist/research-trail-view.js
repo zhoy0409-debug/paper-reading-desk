@@ -38,10 +38,19 @@
         for(const part of item.parts)actions.append(pageButton(part.page,part.locateText||part.text));
       }else if(item.page&&item.quote)actions.append(pageButton(item.page,item.quote));
       if(item.kind==='caption')actions.append(ui('small','图注','Caption'));
-      if(item===q&&item.quote&&item.quote!==item.text){
-        const support=element('details','trail-origin');
+      const label={
+        subAim:['具体实验目的 · 取自结果段','Experiment objective from the results'],secondaryAim:['补充目标','Additional objective'],approach:['核心思路','Main approach'],
+        scope:['用途与范围','Scope and use'],editorialScope:['评论议题 · 据上下文归纳','Editorial focus inferred from context'],
+        commentaryAim:['评论作者的目的','Commentary objective'],
+        localGap:['局部问题','Specific gap'],futureGap:['后续问题','Future question'],
+        rationale:['研究依据 · 原文未直接指出缺口','Rationale · no explicit gap in this passage']
+      }[item.role];
+      if(label)actions.append(ui('small',...label));
+      if(item.kind==='contribution')actions.append(ui('small','方法或资源贡献','Method or resource'));
+      if(item.quote&&item.quote!==item.text&&!item.figure){
+        const support=element('details',item===q?'trail-origin':'trail-proof');
         const title=item.quote===paper.title;
-        support.append(title?ui('summary','依据论文题名提炼 · 查看题名','Based on the title · View title'):
+        support.append(item!==q?ui('summary','查看原文表述','View original wording'):title?ui('summary','依据论文题名提炼 · 查看题名','Based on the title · View title'):
           ui('summary','查看提问依据','View the wording behind this question'));
         for(const part of [item,...(item.sources||[])]){
           if(!part.quote)continue;
@@ -87,9 +96,11 @@
     prior.append(ui('small','据本文对前人工作的叙述','As described by the authors of this paper'));
     if(data.prior.length)passages(prior,data.prior);
     else prior.append(ui('p','正文中暂未定位到有明确出处的前人工作。','No attributable account of prior work was located in the text.'));
-    if(data.gaps.length)passages(section('gap','当时还有什么问题','What remained open'),data.gaps);
-    if(data.aims?.length&&!plan&&!review)passages(section('aim','作者要回答什么','Study objectives'),data.aims,1);
-    const advances=section('contribution',plan?'研究方案计划怎么做':review?'这篇综述梳理了什么':'本文推进了什么',plan?'What the study plans to do':review?'What this review synthesizes':'What this paper adds');
+    if(data.gaps.length)passages(section('gap','研究依据与待解问题','Rationale and open questions'),data.gaps);
+    const scope=data.aims?.some(n=>['scope','editorialScope'].includes(n.role));
+    if(data.aims?.length&&!plan&&!review)passages(scope?section('aim','本文关注什么','Scope'):section('aim','作者要回答什么','Study objectives'),data.aims,1);
+    const advances=data.core?.role==='commentaryAim'?section('contribution','这篇评论讨论什么','What the commentary discusses'):
+      section('contribution',plan?'研究方案计划怎么做':review?'这篇综述梳理了什么':'本文推进了什么',plan?'What the study plans to do':review?'What this review synthesizes':'What this paper adds');
     if(plan)advances.append(ui('small','本文为研究方案，以下内容描述拟开展的工作。','This protocol describes planned work.'));
     if(data.core)passage(advances,data.core);
     if((plan||review)&&data.aims?.length)passages(advances,data.aims,1);

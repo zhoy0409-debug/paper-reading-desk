@@ -4,6 +4,7 @@
 (() => {
   'use strict';
   const questions=typeof module==='object'&&module.exports?require('./reading-question.js'):globalThis.ReadingQuestion;
+  const intent=typeof module==='object'&&module.exports?require('./research-intent.js'):globalThis.ResearchIntent;
   const clean=s=>String(s??'').replace(/\s+/g,' ').replace(/(\p{Ll})-\s+(?!(?:and|or|to)\b)(?=\p{Ll})/gu,'$1').trim();
   const BREAK=/(?<!\b(?:et al|Fig|Figs|Eq|Sec|e\.g|i\.e|cf|vs|Dr|No|approx|\p{Lu}))[.!?](?=\s+(?:[\p{Lu}(\u3400-\u9fff]|\d+(?:\.\d+)?\s*%))|[。！？]/u;
   const publicationLine=/^(?:©|copyright\b|open access$|(?:edited|reviewed) by\b|\*?correspondence\b|(?:received|revised|accepted|published)\s*(?:[:：]|\d)|citation(?:$| for the original)|(?:downloaded from|doi)\s*[:：]|https?:\/\/|(?:department|division|faculty) of\b)|^\S+@\S+$|\bfrontiersin\.org\s*\d*$/i;
@@ -263,8 +264,9 @@
   }
   function paperQuestion({rows,title,review,checked,titleConfirmed}){
     const last=rows.at(-1)?.page||1,front=rows.filter(r=>r.page<=Math.max(8,last*.15));
-    const early=frontOf(sentences(front),last);
-    const {aims,background}=genre(title,review,early)==='review'?reviewOverview(early,new Set()):studyOverview(early,new Set());
+    const passages=sentences(front),early=frontOf(passages,last);
+    review=genre(title,review,early)==='review';
+    const {aims,background}=intent.refine(review?reviewOverview(early,new Set()):studyOverview(early,new Set()),{rows:front,passages,title,review});
     return questions.resolve({title,rows:front,aims,gaps:background,checked,titleConfirmed});
   }
   function local({rows,figures,title,sections,review=false,centralQuestion,passages=sentences(rows)}){
@@ -274,7 +276,8 @@
     const tail=late.length?late:all.filter(s=>s.page>=last*.75);
     const type=genre(title,review,early),plan=type==='protocol';
     review=type==='review';
-    const {background:gaps,aims,findings=[]}=review?reviewOverview(early,used):studyOverview(early,used);
+    const {background:gaps,aims,findings=[]}=intent.refine(review?reviewOverview(early,used):studyOverview(early,used),{rows,passages,title,review});
+    for(const item of [...gaps,...aims])used.add(item.quote);
     defineTerms(aims,early);
     const limits=pick(tail,rx('limit'),4,used);
     const interpretation=s=>rx('find')(s)||/\b(?:differs? (?:from|markedly from)|in contrast with|our (?:study|work|analysis) (?:provides|establishes|explains)|this (?:finding|comparison) (?:explains|supports))\b|有别于|不同之处在于/i.test(s.text);
@@ -307,7 +310,7 @@
     const results=named?sections.map(s=>({text:s.title||'',number:s.number,topic:true,children:s.figures.map(result)})):figures.map(result);
     const tops=[
       {key:'background',zh:review?'综述背景与问题':'研究背景与问题',en:review?'Review background and questions':'Background and problem',children:gaps},
-      {key:'aim',zh:plan?'拟研究的问题':review?'综述目的与范围':'研究目的',en:plan?'Planned objectives':review?'Review aims and scope':'Aims',children:aims},
+      {key:'aim',zh:plan?'拟研究的问题':aims[0]?.role==='commentaryAim'?'评论目的':review?'综述目的与范围':/^(?:scope|editorialScope)$/.test(aims[0]?.role)?'本文关注什么':'研究目的',en:plan?'Planned objectives':aims[0]?.role==='commentaryAim'?'Commentary aim':review?'Review aims and scope':/^(?:scope|editorialScope)$/.test(aims[0]?.role)?'Scope':'Aims',children:aims},
       {key:'finding',zh:'作者报告的发现',en:'Reported finding',children:plan?[]:findings},
       {key:'results',zh:plan?'研究方案与流程':review?'综述主题与图解':'结果',en:plan?'Planned design and procedures':review?'Review topics and figures':'Results',children:results},
       {key:'discussion',zh:'讨论',en:'Discussion',children:said},

@@ -49,7 +49,9 @@
       box.dataset.mapRole=n.role;
       const r=el('i','mm-role');
       const roles={context:['研究背景','Context'],prior:['已有证据','Prior evidence'],gap:['待解问题','Open question'],challenge:['研究难点','Challenge'],
-        reviewAim:['综述目的','Review aim'],scope:['讨论范围','Scope'],translationBarrier:['转化难点','Translational barrier'],
+        reviewAim:['综述目的','Review aim'],scope:['用途与范围','Scope'],translationBarrier:['转化难点','Translational barrier'],
+        editorialScope:['评论议题','Editorial focus'],commentaryAim:['评论目的','Commentary aim'],subAim:['具体实验目的','Experiment objective'],
+        localGap:['局部问题','Specific gap'],futureGap:['后续问题','Future question'],rationale:['研究依据','Rationale'],secondaryAim:['补充目标','Additional objective'],approach:['核心思路','Main approach'],
         aim:['研究目的','Objective'],question:['具体问题','Specific question'],why:['为什么做','Why'],found:['作者的说法','Authors say'],measure:['测量方法','Measurement'],joint:['多图合引','Joint figure reference']};
       if(!['aim','context','reviewAim'].includes(n.role)){PaperUI.set(r,...(roles[n.role]||roles.found));body.append(r)}
     }
