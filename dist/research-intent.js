@@ -20,6 +20,9 @@
     /(?:permanece(?:m)? (?:obscur|incert|desconhecid)|são desconhecid|uma questão que|reste (?:inconnu|incertain|à déterminer)|peu d’études|研究(?:仍|尚)?(?:有限|较少|不足)|鲜有研究|仍缺乏|尚无.{0,18}(?:报道|研究|定论)|有待(?:进一步)?(?:明确|阐明|验证))/i
   ];
   function negativeResult(text){
+    // A poll result or an unknown in a worked example is not an evidence gap.
+    if(/\bno consensus\b.*\b(?:attendees|respondents|participants)\b.*\b(?:agreed|disagreed|voted)\b/i.test(text)||
+       /^(?:a|an|one) (?:simple |illustrative |typical )?example (?:is|of)\b.*\b(?:is|was) unknown (?:at first|initially)\b/i.test(text))return true;
     if(/\b(?:analysis|synthesis|review) (?:of [^.;]{2,72} )?(?:revealed|identified|found|showed) (?:that |\d+ )/i.test(text))return true;
     if(/\b(?:no (?:related |pending |relevant |competing )?(?:patents?|financial interests?|conflicts? of interest|competing interests?|specific funding)|marketed products associated with|funders? had no role|authors? declare|no external funding|funding (?:was )?received|no (?:grant|financial) support)\b/i.test(text))return true;
     return /^(?:in conclusion|our results|we (?:found|observed)|conclusions?)\b|\b(?:there (?:is|was|were|are) no (?:direct |statistically significant |significant )?(?:connection|correlation|relationship|association|increase|decrease|difference|change|effect)|no (?:significant )?(?:adverse events|complications|deaths))\b/i.test(text);
@@ -123,9 +126,21 @@
     const subordinate=/^(?:(?:the |our )?secondary (?:aims?|objectives?)|we (?:also|additionally|further)\b)/i;
     const missing=!aims.some(n=>n.role!=='question'&&!subordinate.test(n.text));
     const candidates=[],gaps=[],rationales=[];
+    const coverageLimit=/\b(?:scale|coverage|scope|size) of\b.{4,96}\b(?:is|remains) (?:often |still )?(?:very |quite )?limited\b.{0,94}\b(?:covers?|includes?|represents?) (?:only |a small |a limited )/i;
     const pages=Math.max(3,Math.min(8,Math.ceil((rows.at(-1)?.page||1)*.25)));
     const taken=background.filter(n=>['gap','challenge','translationBarrier'].includes(n.role));
     const contributions=passages.filter(p=>p.page<=Math.max(8,pages)||introduction.test(p.section));
+    // Lists explicitly attributed to earlier work explain the background.
+    // Stop at the first non-question, so the authors' own questions survive.
+    const hasQuestion=aims.some(a=>a.role==='question');
+    for(let i=0;hasQuestion&&i<contributions.length;i++){
+      const lead=contributions[i];
+      if(!/^(?:such a|that|a previous|an earlier|the earlier) (?:study|review|report|project|program(?:me)?) (?:highlighted|posed|raised|identified|outlined)\b.{0,64}\bquestions\b/i.test(lead.text))continue;
+      for(let j=i+1;j<contributions.length&&contributions[j].page===lead.page&&/\?$/.test(contributions[j].text);j++){
+        const k=aims.findIndex(a=>a.role==='question'&&a.page===lead.page&&a.quote===contributions[j].text);
+        if(k>=0)aims.splice(k,1);
+      }
+    }
     if(missing||commentary)contributions.push(...declared(rows));
     for(const s of contributions){
       if(!s.page||!s.text||s.text.length<24||barred.test(s.text)||imprint.test(s.text)||vague.test(s.text))continue;
@@ -134,6 +149,17 @@
       const front=intro||!method.test(s.section)&&!method.test(s.part)&&(s.page<=pages||s.declared);
       const score=overlap(text,words);
       if(front&&!commentary&&!negativeResult(text)){
+        // Prefer an explicit contrast of competing explanations to a
+        // generic statement that the association is still unknown.
+        if(score&&/\b(?:not known|unknown|unclear|uncertain) whether\b.{10,260}\bor whether\b/i.test(text)&&
+           /\b(?:between|across)[- ](?:subjects?|individuals?|persons?|groups?)\b/i.test(text)&&
+           /\bwithin[- ](?:subjects?|individuals?|persons?|groups?)\b/i.test(text))
+          gaps.push({text,quote:text,page:s.page,role:'gap',check:'source',score:29+score});
+        if((score||s.page===1)&&/\b(?:analysis|assessment|validation|evaluation|testing|screening|review)\b.{0,90}\b(?:is|was) not (?:always|consistently|routinely) (?:performed|conducted|undertaken|carried out)\b/i.test(text))
+          gaps.push({text,quote:text,page:s.page,role:'gap',check:'source',score:24+score});
+        if(coverageLimit.test(text)&&
+           (score||overlap(text.replace(/(\w{4,})s\b/g,'$1'),words)))
+          gaps.push({text,quote:text,page:s.page,role:'gap',check:'source',score:29+score});
         if(s.section==='abstract'&&/^To (?:assess|evaluate|examine|determine|investigate) whether .{6,180}\b(?:can|could) be (?:explained|predicted|estimated) by .{3,110}\.$/i.test(text)&&score>=2)
           candidates.push({text,quote:text,page:s.page,role:'aim',check:'source',score:32+score});
         if((/\b(?:approach|research|evidence|literature|information|studies)\b.{0,184} (?:is|are|remains?) scarce[.]/i.test(text)||
@@ -417,6 +443,9 @@
         node.text=lead?sentence+' '+node.text:node.text+' '+sentence;
       };
       const a=aims[0],at=front.findIndex(p=>p.text===a?.quote);
+      if(at>=0&&/\bwe focus on the .{3,34} and .{3,34} of\b/i.test(a.text)&&front[at+1]?.page===a.page&&
+         /^For (?:a given|each) .{2,45}, we first .{6,160}\bwhich we call .{3,60}\).{1,140}\bwhich we call .{3,60}\)\.$/i.test(front[at+1].text))
+        append(a,front[at+1]);
       if(at>=0&&/\bunified .{0,20}framework for\b/i.test(a.text)&&front[at+1]?.page===a.page&&/^Specifically, we treat .{3,62} as a special case of /i.test(front[at+1].text))
         append(a,front[at+1]);
       if(at>=0&&front[at+1]?.page===a.page&&/^It also (?:investigates|examines|assesses|explores) the relationship\b/i.test(front[at+1].text))
@@ -468,7 +497,14 @@
     const purposeOnly=n=>aimClause.test(n.text)&&!/\b(?:unknown|unclear|limited|paucity|scarce|unresolved|lack|little|few|gap|absence|inconsistent)\b/i.test(n.text);
     for(let i=background.length-1;i>=0;i--)
       if(['gap','challenge','localGap'].includes(background[i].role)&&purposeOnly(background[i]))background.splice(i,1);
-    if(gaps.length)take(gaps.filter(n=>!purposeOnly(n)),background);
+    if(gaps.length){
+      const ranked=gaps.filter(n=>!purposeOnly(n)).sort((a,b)=>b.score-a.score);
+      // Keep a related, independently supported explanation after a limited-coverage statement.
+      const [first,next]=ranked;
+      if(first&&next&&coverageLimit.test(first.text)&&next.score>=20&&next.page===first.page&&
+         !taken.length&&overlap(next.text,terms(first.text))>=2)take([next],background);
+      take(ranked,background);
+    }
     else if(!taken.length)take(rationales,background);
     if(commentary)for(const a of aims){
       a.role='commentaryAim';

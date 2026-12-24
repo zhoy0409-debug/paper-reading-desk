@@ -520,6 +520,34 @@
       return supported(title,evidence);
     const firstAim=goals[0];
     if(firstAim){
+      // A repeated-measures comparison and a comparison of populations
+      // answer different questions. Require a second printed source for
+      // the former, even when the title suggests a longitudinal design.
+      const association=firstAim.text.match(/\b(?:determine|examine|test|assess|investigate) whether ([^.;?]{6,108}?) (is|are) associated with ([^.;?]{6,108})\.$/i);
+      if(association){
+        for(const [page,lines] of earlyPages(rows)){
+          const repeated=lines.join(' ').match(/[^.?!]{0,136}\bon different (?:days|occasions|visits) (?:by|for|in) the same (?:individual|participant|patient|person)\b[^.?!]{0,80}/i);
+          if(!repeated||overlap(repeated[0],association[1]+' '+association[3])<3)continue;
+          const q=supported('Within the same individual, '+association[2]+' '+association[1]+' associated with '+association[3]+'?',firstAim,{page,quote:repeated[0].trim(),check:'source'});
+          if(q)return q;
+        }
+      }
+      // Keep both halves of a data-analysis objective. A motivating
+      // example elsewhere in the introduction may also be a question.
+      const dataGoal=firstAim.text.match(/\bto extract (?:all )?(?:possible )?(useful |relevant |valuable )?information (?:that can be found in|from) ([^.;,:]{4,75}?) and (?:highlight|identify|discuss|examine) (?:the )?(issues|problems|challenges) that (could|may|can) arise when ([^.;:]{5,95})\.$/i);
+      if(dataGoal){
+        const q=supported('What '+(dataGoal[1]||'')+'information can be extracted from '+dataGoal[2]+', and what '+dataGoal[3]+' '+dataGoal[4]+' arise when '+dataGoal[5]+'?',firstAim);
+        if(q)return q;
+      }
+      const focus=firstAim.text.match(/\b(?:focus(?:es)? on|address(?:es)?|investigate|study) (?:the )?(recognition|identification|detection|classification|extraction|generation|prediction) and (explanation|interpretation|analysis|classification|evaluation|prediction) of ([^.;:]{4,99})\.(?:$| For (?:a given|each) )/i);
+      if(focus){
+        const actions={recognition:'recognize',identification:'identify',detection:'detect',classification:'classify',extraction:'extract',generation:'generate',prediction:'predict',explanation:'explain',interpretation:'interpret',analysis:'analyze',evaluation:'evaluate'};
+        const method=evidence.page&&title.match(/^(data-driven|rule-based|model-based|learning-based|knowledge-based|graph-based|corpus-based|neural|probabilistic)\b/i);
+        if(method&&[focus[1],focus[2]].every(w=>terms(title).has(w.toLowerCase()))){
+          const q=supported('How can a '+method[1].toLowerCase()+' approach '+actions[focus[1].toLowerCase()]+' and '+actions[focus[2].toLowerCase()]+' '+focus[3]+'?',firstAim,evidence);
+          if(q)return q;
+        }
+      }
       const correlates=firstAim.text.match(/\b(?:identify|examine|explore|assess|investigate|determine) (?:the )?(?:[^.;:]{3,126} )?correlates of ([^.;:]{5,135})\.$/i);
       if(correlates){
         let target=correlates[1];

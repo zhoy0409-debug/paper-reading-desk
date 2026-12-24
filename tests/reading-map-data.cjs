@@ -430,3 +430,20 @@ const separated=study('Development of reading and vocabulary',[
 ]);
 assert.equal(separated.aim.filter(a=>a.listed).length,2);
 assert(!separated.aim.some(a=>a.text.includes('address this research gap')));
+const weatherData=study('Measurement quality',[
+  'The objective of this paper is to extract relevant information from rainfall data and identify problems that can arise when fitting seasonal models.'
+]);
+assert.equal(weatherData.q.text,'What relevant information can be extracted from rainfall data, and what problems can arise when fitting seasonal models?');
+const languageTask=study('Rule-Based Entity Detection and Classification',[
+  'Rule-Based Entity Detection and Classification',
+  'Introduction',
+  'We focus on the detection and classification of named entities.'
+]);
+assert.equal(languageTask.q.text,'How can a rule-based approach detect and classify named entities?');
+assert.equal(languageTask.q.sources[0].quote,'Rule-Based Entity Detection and Classification');
+const frequent='The aim of this study was to determine whether daily walking is associated with increased activity in adults.';
+assert(!/same individual/.test(study('Walking and activity',[frequent]).q.text));
+const pairedActivity=study('Walking and activity',[frequent,'Daily walking and activity were recorded on different days for the same participant.']);
+assert.match(pairedActivity.q.text,/^Within the same individual, is daily walking associated/);
+assert.match(pairedActivity.q.sources[0].quote,/same participant/);
+require('./research-intent-contrast.cjs');

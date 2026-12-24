@@ -398,6 +398,9 @@ export async function translatePassage(original,from,translate,{field='auto'}={}
     if(/\b(?:imaging|image[- ]based|analysis|processing|data) pipeline\b/i.test(body))result=result.replace(/管道/g,'分析流程');
     // Translators often spell out standard abbreviations. Keep the original token searchable as well.
     const expanded={SEM:'扫描电子显微镜',TEM:'透射电子显微镜',TB:'结核病',DNA:'脱氧核糖核酸',RNA:'核糖核酸',MRI:'磁共振成像',ATP:'三磷酸腺苷',PCR:'聚合酶链式反应'};
+    if(/\b(?:space weather|data analysis|algorithms?|machine learning|artificial intelligence)\b/i.test(body)){
+      expanded.AI='人工智能';expanded.ML='机器学习';
+    }
     for(const k of keys){
       if(expanded[k]&&!result.includes(k)&&result.includes(expanded[k]))result=result.replace(expanded[k],expanded[k]+'（'+k+'）');
     }
@@ -434,6 +437,39 @@ export async function translatePassage(original,from,translate,{field='auto'}={}
 // evidence of a null effect.
 function contextualChinese(s,text){
   let t=text.replace(/([\u3400-\u9fff])\s+(?=[\u3400-\u9fff])/gu,'$1');
+  if(/\blife[- ]space\b/i.test(s)&&/\b(?:mobility|physical activity|older adults?)\b/i.test(s)){
+    t=t.replace(/生命空间/g,'生活空间').replace(/社区居住的老年人/g,'居住在社区的老年人')
+      .replace(/通过更大的生活空间区域/g,'扩大日常活动范围').replace(/更大(?:的)?身体活动(?!量)/g,'更高的身体活动量');
+    if(/\blife[- ]space mobility\b/i.test(s))t=t.replace(/生活空间活动(?!范围)/g,'生活空间活动范围');
+    if(/\bbetween[- ]subject variation\b/i.test(s)){
+      t=t.replace(/受试者之间的变异|主体间变异|主题之间变化/g,'个体间差异');
+      if(/\baccumulation of (?:poor|adverse) outcomes\b/i.test(s))
+        t=t.replace(/是否仅仅是通过个人[（(]个体间差异[）)]中不良结果的积累来解释/g,'是否仅反映了多种不良结局集中于同一人这一现象（个体间差异）');
+    }
+    if(/\bwithin[- ]subject variation\b/i.test(s))t=t.replace(/受试者内变异|主体内变异|在主体内变化/g,'个体内差异')
+      .replace(/扩大日常活动范围移动/g,'扩大日常活动范围').replace(/个人在那一天的身体活动(?!量)/g,'同一个人当天的身体活动量')
+      .replace(/\(个体内差异\)/g,'（个体内差异）').replace(/（个体间差异）[,，]\s*或者/g,'（个体间差异），还是')
+      .replace(/，还是([^。，？]{2,45})是否会/g,'，还是$1会');
+  }
+  if(/\b(?:solar wind|space weather|magnetosphere)\b/i.test(s)){
+    if(/\bsolar wind\b/i.test(s))t=t.replace(/太阳能风|太阳风力/g,'太阳风');
+    if(/\bspace weather\b/i.test(s))t=t.replace(/太空天气|空间气象/g,'空间天气').replace(/空间天气社区/g,'空间天气研究界');
+    if(/\bIMF\b/.test(s)&&!t.includes('行星际磁场'))t=t.replace(/国际货币基金组织[（(]IMF[）)]|\bIMF\b/,'行星际磁场（IMF）');
+    if(/\bnot always\b/i.test(s))t=t.replace(/但([^，。]{3,68}?(?:分析|检查))并不总是事先(?:进行|执行)/g,'但未必会事先开展$1');
+    if(/\bthorough data analysis\b/i.test(s))t=t.replace(/透彻数据分析/g,'全面数据分析');
+    if(/\baddressing all the potential issues\b/i.test(s))t=t.replace(/解决所有潜在问题的/g,'针对所有潜在问题的');
+    if(/\bincreased its use of\b/i.test(s))t=t.replace(/增加了对([^，。]{2,26})的使用/g,'越来越多地使用$1').replace(/）, ?但/g,'），但');
+  }
+  if(/\b(?:metaphors?|metaphorical)\b/i.test(s)){
+    if(/\brecogn(?:ition|ize|izing)\b/i.test(s))t=t.replace(/隐喻的承认/g,'隐喻的识别').replace(/承认(?:了)?隐喻/g,'识别隐喻');
+    if(/\bnominal metaphors?\b/i.test(s))t=t.replace(/名义(?:上的|的)?隐喻/g,'名词性隐喻');
+    if(/\bsource[- ]target mappings?\b/i.test(s))t=t.replace(/源[-–与和]目标映射/g,'源域与目标域之间的映射');
+  }
+  if(/\bhuman[- ]curated knowledge\b/i.test(s)){
+    t=t.replace(/人类策划的知识|人工策划的知识/g,'人工整理的知识').replace(/人为知识库/g,'人工构建的知识库').replace(/推理和推理/g,'推断和推理');
+    if(/\bsmall set of\b/i.test(s))t=t.replace(/充其量只能涵盖一小组/g,'最多只能覆盖少量');
+    if(/\beach piece of knowledge\b/i.test(s))t=t.replace(/与每一段知识概率相关联/g,'为每条知识赋予相应的概率').replace(/这些概率在人工整理的知识中不可用/g,'这些概率信息在人工整理的知识中并不存在');
+  }
   if(/\bbiliteracy\b/i.test(s))
     t=t.replace(/中英(?:文|语)?双(?:语|写词|写作)(?!读写)/g,'中英文双语读写').replace(/双写词/g,'双语读写');
   if(/\b(?:exposure to|exposed to)\b/i.test(s)&&/\b(?:L[12]|biliteracy|language|literacy)\b/i.test(s))
@@ -671,6 +707,33 @@ function contextualChinese(s,text){
 // A model can turn "how are X and Y related?" into "does Y increase X?".
 // Localize the two nominal operands independently and keep the relation fixed.
 async function relationChinese(s,translate,field){
+  // Keep the level of comparison separate from the direction of association.
+  const mobility=s.match(/^(Within the same (?:person|individual), )?(How is|Is|The (?:aim|objective) of (?:the current|this) study was to (?:assess|determine|examine) whether|(?:Therefore, )?it is not known whether) (going outdoors and )?moving through (greater|larger|smaller) life[- ]space areas(?:, such as (.{3,42}),)? (?:is )?associated with (greater|higher|lower|less) (physical activity|sedentary time|daily step counts?)(?: (?:of|in|among) (community-dwelling )?older (?:individuals|people|adults))?[.?]$/i);
+  if(mobility){
+    const [,same,frame,outside,size,example,degree,outcome,community]=mobility;
+    const group=/\bolder\b/i.test(s)?(community?'居住在社区的':'')+'老年人':'个体';
+    const who=same?'对同一位'+group+'而言，':group==='个体'?'':group;
+    const action=(outside?'外出并':'')+(/^smaller$/i.test(size)?'缩小':'扩大')+'日常活动范围';
+    const detail=example?'（如前往'+await noun(example)+'）':'';
+    const measure=/^physical/i.test(outcome)?'身体活动量':/^sedentary/i.test(outcome)?'久坐时间':'每日步数';
+    const level=/^(?:lower|less)$/i.test(degree)?'更低的':'更高的';
+    const subject=who+action+detail;
+    if(/^How/i.test(frame))return subject+'与'+level+measure+'有何关联？';
+    const prefix=s.endsWith('?')?'':/not known/i.test(frame)?'目前尚不清楚':'本研究旨在考察';
+    return prefix+subject+'是否与'+level+measure+'相关'+(s.endsWith('?')?'？':'。');
+  }
+  const extracted=s.match(/^What (useful )?information can be extracted from (.{3,65}?),? and what (issues|problems|challenges) (?:could|may) arise when (?:applying|using) (.{3,68})\?$/i);
+  if(extracted)return '从'+await noun(extracted[2])+'中可以提取哪些'+(extracted[1]?'有用':'')+'信息，应用'+await noun(extracted[4])+'时可能遇到哪些'+(/^challenges$/i.test(extracted[3])?'挑战':'问题')+'？';
+  const definition=s.match(/^For (?:a given|each) (sentence|passage|paragraph|text), we first (?:check|determine) whether it contains (?:a|an) (metaphoric(?:al)? expression|metaphor) \(which we call (metaphor recognition|metaphor detection)\), and if it does, we (identify|determine) the source and (?:the )?target concepts of the metaphor \(which we call (metaphor explanation|metaphor interpretation)\)\.$/i);
+  if(definition){
+    const unit={sentence:'句子',passage:'语段',paragraph:'段落',text:'文本'}[definition[1].toLowerCase()];
+    return '对于给定的'+unit+'，我们先判断其中是否含有隐喻表达（隐喻'+(/detection/i.test(definition[3])?'检测':'识别')+'）。若有，再确定隐喻的源概念和目标概念（隐喻解释）。';
+  }
+  const interpretation=s.match(/^How can (?:a |an )?(data[- ]driven|rule[- ]based|probabilistic|machine learning) (?:approach|method) (recognize|identify|detect) and (explain|interpret|classify) (.{3,58})\?$/i);
+  if(interpretation){
+    const method={'data driven':'数据驱动','rule based':'基于规则的',probabilistic:'概率','machine learning':'机器学习'}[interpretation[1].toLowerCase().replace('-',' ')];
+    return '如何利用'+method+'方法'+(/^detect$/i.test(interpretation[2])?'检测':'识别')+'并'+(/^classify/i.test(interpretation[3])?'分类':'解释')+await noun(interpretation[4])+'？';
+  }
   // Translate a shared population once. "Later in grade N" specifies
   // a grade of onset, not an interval beginning after that grade.
   const exposure=s.match(/^Are there differences in (.{3,74}) between ([A-Z][a-z]+) (children|students) who in addition to typical exposure to \2 language and literacy skills, were exposed to ([A-Z][a-z]+) as a second language \(L2\) and literacy from an early age vs\. those who were exposed to \4 language and literacy later in grade (\d{1,2})\?$/);
@@ -835,6 +898,8 @@ async function relationChinese(s,translate,field){
     const symbol=raw.match(/ \([A-Z]{1,8}\)$/)?.[0]||'';
     const name=raw.slice(0,raw.length-symbol.length);
     const k=name.toLowerCase();
+    const subjects={'the town or beyond':'所在城镇或更远的地方','solar wind data':'太阳风数据','machine learning algorithms':'机器学习算法','machine learning algorithms and techniques':'机器学习算法和技术',metaphors:'隐喻','nominal metaphors':'名词性隐喻'};
+    if(subjects[k])return subjects[k]+symbol;
     if(k==='linguistic and cognitive skills')return '语言和认知技能'+symbol;
     if(k==='early warning scores')return '早期预警评分'+symbol;
     if(k==='depression')return '抑郁'+symbol;
