@@ -437,6 +437,33 @@ export async function translatePassage(original,from,translate,{field='auto'}={}
 // evidence of a null effect.
 function contextualChinese(s,text){
   let t=text.replace(/([\u3400-\u9fff])\s+(?=[\u3400-\u9fff])/gu,'$1');
+  // In clinical skills training "during fellowship" refers to the period
+  // of specialist training. Leave fellowships awarded as funding alone.
+  if(/\b(?:colonoscopy|endoscopy|surgical|surgery|endoscopic|laparoscopy|bronchoscopy)\b/i.test(s)){
+    if(/\bduring (?:a |the |their )?fellowship\b/i.test(s)&&/\b(?:proficiency|training|competence|skill|skills|trainees?)\b/i.test(s))
+      t=t.replace(/奖学金期间/g,'专科进修期间');
+    if(/\bpre-?training\b/i.test(s))t=t.replace(/预训练计划/g,'预培训计划');
+    if(/\bproficiency\b/i.test(s))t=t.replace(/镜检查能力/g,'镜操作熟练程度');
+    if(/\bwhether\b[^.;]+\band helps? trainees\b/i.test(s))t=t.replace(/并帮助受训人员/g,'以及能否帮助受训人员');
+    if(/\bprior knowledge\b/i.test(s))t=t.replace(/先验知识/g,'已有知识');
+    if(/\badenoma detection rate\b/i.test(s))t=t.replace(/腺瘤检测率/g,'腺瘤检出率').replace(/\(ADR\)/g,'（ADR）');
+  }
+  if(/\b(?:myocardi\w*|cardiac|ventricular)\b/i.test(s)&&/\bT[12]\b/i.test(s)){
+    if(/\bdiffuse(?:ly)? diseased myocardium\b/i.test(s))
+      t=t.replace(/(?:扩散性疾病的|弥漫性(?:疾病|病变)性|弥漫性疾病的)心肌/g,'弥漫性病变心肌')
+        .replace(/健康和弥漫性病变心肌/g,'健康心肌与弥漫性病变心肌');
+    if(/\bnative T[12] mapping\b/i.test(s))t=t.replace(/原生\s*(T[12])\s*(?:映射|测绘|地图)/g,'原生 $1 定量成像');
+    if(/\bmid-ventricular short[- ]axis\b/i.test(s))
+      t=t.replace(/(?:中心机|心室中部|中室)短轴(?:位)?/g,'心室中部短轴位').replace(/原生\s*(T[12])\s*地图/g,'原生 $1 图');
+    if(/\baverage native myocardial T[12] value\b/i.test(s)){
+      t=t.replace(/平均原生心肌\s*(T[12])\s*值/g,'心肌原生 $1 平均值');
+      if(/\bdiagnostic classifier between\b/i.test(s))
+        t=t.replace(/是否可以用作(.{4,45})之间的诊断分类器/g,'能否用于区分$1');
+      if(/\breasonable discriminator between\b/i.test(s))
+        t=t.replace(/是否是个体病例中(.{4,75})之间的合理鉴别器/g,'能否在个体层面有效区分$1');
+    }
+    t=t.replace(/常规心脏MR成像/g,'常规心脏 MR 成像').replace(/\(例如([^()]{2,32}?)\)/g,(_,list)=>'（如'+list.replace(/[,，]\s*(?=[A-Z]{2,})/g,'、')+'）');
+  }
   if(/\blife[- ]space\b/i.test(s)&&/\b(?:mobility|physical activity|older adults?)\b/i.test(s)){
     t=t.replace(/生命空间/g,'生活空间').replace(/社区居住的老年人/g,'居住在社区的老年人')
       .replace(/通过更大的生活空间区域/g,'扩大日常活动范围').replace(/更大(?:的)?身体活动(?!量)/g,'更高的身体活动量');
@@ -460,6 +487,10 @@ function contextualChinese(s,text){
     if(/\baddressing all the potential issues\b/i.test(s))t=t.replace(/解决所有潜在问题的/g,'针对所有潜在问题的');
     if(/\bincreased its use of\b/i.test(s))t=t.replace(/增加了对([^，。]{2,26})的使用/g,'越来越多地使用$1').replace(/）, ?但/g,'），但');
   }
+  if(/\bselection(?:al)? association\b/i.test(s)&&/\b(?:measure|SPS|metaphor|preference strength)\b/i.test(s))
+    t=t.replace(/选择协会/g,'选择关联度').replace(/(这一|该|相关)措施/g,'$1指标');
+  if(/\b(?:significantly|substantially) outperforms?\b/i.test(s)&&/\b(?:methods?|approaches?|algorithms?|models?)\b/i.test(s))
+    t=t.replace(/比其他(最先进的)?(方法|算法|模型)要大得多/g,'显著优于其他$1$2');
   if(/\b(?:metaphors?|metaphorical)\b/i.test(s)){
     if(/\brecogn(?:ition|ize|izing)\b/i.test(s))t=t.replace(/隐喻的承认/g,'隐喻的识别').replace(/承认(?:了)?隐喻/g,'识别隐喻');
     if(/\bnominal metaphors?\b/i.test(s))t=t.replace(/名义(?:上的|的)?隐喻/g,'名词性隐喻');

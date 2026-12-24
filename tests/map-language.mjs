@@ -70,6 +70,10 @@ for(const [x,y,expected] of [['increases','decreases','降水量增加与产量�
 }
 console.log('PASS unreported outcomes, literal control cases and opposing directions');
 const mockNoun=async s=>({Iran:'伊朗','ceramic bowls':'陶碗',walking:'步行',sleep:'睡眠'})[s]||s;
+assert.match(await mapChinese('Does surgical training influence proficiency during fellowship?',async()=>'外科培训是否影响奖学金期间的熟练程度？'),/专科进修期间/);
+assert.match(await mapChinese('The surgery department awarded a fellowship.',async()=>'外科系颁发了奖学金。'),/奖学金/);
+assert.match(await mapChinese('Can native T1 mapping identify diffuse diseased myocardium?',async()=>'原生T1映射能识别扩散性疾病的心肌吗？'),/原生 T1 定量成像能识别弥漫性病变心肌/);
+assert.match(await mapChinese('The measure of selection association is used in metaphor recognition.',async()=>'选择协会的这一措施用于隐喻识别。'),/选择关联度的这一指标/);
 assert.equal(await mapChinese('What is the function of ceramic bowls of the 4th-3rd centuries BC in the Fars Province (Iran)?',mockNoun),'伊朗 Fars 地区公元前（BC）第4-3世纪的陶碗有何用途？');
 assert.equal(await mapChinese('What is the association between walking and sleep in adults aged 24–58 years?',mockNoun),'在24～58岁的成年人中，步行与睡眠有何关联？');
 assert.match(await mapChinese('Few field studies on epiphytes have used sensors.',async()=>'很少有表观生物的实地研究使用传感器。'),/附生植物/);

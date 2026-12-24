@@ -526,9 +526,9 @@
       const association=firstAim.text.match(/\b(?:determine|examine|test|assess|investigate) whether ([^.;?]{6,108}?) (is|are) associated with ([^.;?]{6,108})\.$/i);
       if(association){
         for(const [page,lines] of earlyPages(rows)){
-          const repeated=lines.join(' ').match(/[^.?!]{0,136}\bon different (?:days|occasions|visits) (?:by|for|in) the same (?:individual|participant|patient|person)\b[^.?!]{0,80}/i);
+          const repeated=lines.join(' ').match(/(?:^|[.?!]\s+)([^.?!]{0,185}\bon different (?:days|occasions|visits) (?:by|for|in) the same (?:individual|participant|patient|person)\b[^.?!]{0,156}[.?!])/i);
           if(!repeated||overlap(repeated[0],association[1]+' '+association[3])<3)continue;
-          const q=supported('Within the same individual, '+association[2]+' '+association[1]+' associated with '+association[3]+'?',firstAim,{page,quote:repeated[0].trim(),check:'source'});
+          const q=supported('Within the same individual, '+association[2]+' '+association[1]+' associated with '+association[3]+'?',firstAim,{page,quote:repeated[1].trim(),check:'source'});
           if(q)return q;
         }
       }

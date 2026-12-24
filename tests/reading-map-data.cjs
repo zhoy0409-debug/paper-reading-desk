@@ -446,4 +446,5 @@ assert(!/same individual/.test(study('Walking and activity',[frequent]).q.text))
 const pairedActivity=study('Walking and activity',[frequent,'Daily walking and activity were recorded on different days for the same participant.']);
 assert.match(pairedActivity.q.text,/^Within the same individual, is daily walking associated/);
 assert.match(pairedActivity.q.sources[0].quote,/same participant/);
+assert.match(pairedActivity.q.sources[0].quote,/participant\.$/);
 require('./research-intent-contrast.cjs');
