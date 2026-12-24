@@ -60,7 +60,21 @@
     // Source sentences in folded branches can wait until a reader opens them.
     n.fillLabel=()=>words(n,line);body.append(line);
     const proof=evidence(n,source);if(proof)body.append(proof);
-    if(n.root)for(const ref of n.sources||[]){const link=evidence(ref,source);if(link)body.append(link)}
+    if(n.root){
+      // One page may support a question with two different quotations.
+      const seen=new Map();
+      if(n.page&&n.quote)seen.set(n.page,[n.quote]);
+      for(const ref of n.sources||[]){
+        const quotes=seen.get(ref.page)||[];
+        if(ref.quote&&quotes.includes(ref.quote))continue;
+        const link=evidence(ref,source);
+        if(!link)continue;
+        if(quotes.length&&link.textContent==='p.'+ref.page)
+          link.textContent=t('同页引文 ','Same page · ')+(quotes.length+1);
+        quotes.push(ref.quote);seen.set(ref.page,quotes);
+        body.append(link);
+      }
+    }
     const count=n.fig&&!n.short?refs(n.fig):0;
     if(count)body.append(el('small','mm-refs',t(count+' 篇文献',count+' references')));
     box.append(body);

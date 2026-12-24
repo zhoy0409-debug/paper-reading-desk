@@ -437,7 +437,12 @@ function contextualChinese(s,text){
   if(/\bsports groups?\b/i.test(s))t=t.replace(/参与运动组|参与体育团体/g,'参加体育团体活动').replace(/参加体育团体(?!活动)/g,'参加体育团体活动');
   if(/\bcorrelates of\b/i.test(s))t=t.replace(/的相关性知之甚少/g,'的相关因素知之甚少');
   if(/\bdiel (?:movement|migration|activity)\b/i.test(s))
-    t=t.replace(/死亡(运动|移动|迁移|活动)/g,'昼夜$1').replace(/昼夜运动模式/g,'昼夜移动模式');
+    t=t.replace(/(?:模具|死亡)(运动|移动|迁移|活动)/g,'昼夜$1').replace(/昼夜运动模式/g,'昼夜移动模式');
+  if(/\bhousehold\b/i.test(s)&&/\b(?:economic|income|wealth|financing)\b/i.test(s)){
+    t=t.replace(/抑郁症症状/g,'抑郁症状').replace(/资产型?财富/g,'以资产衡量的财富').replace(/(?:使用)?困境融资策略/g,'应急筹资行为').replace(/家庭经济福利/g,'家庭经济状况');
+  }
+  if(/\bpaucity of (?:studies|evidence|information|data|research)\b/i.test(s))
+    t=t.replace(/有大量(?:的)?(?:证据|信息|研究|数据)/g,m=>m.replace('有大量','缺乏足够')).replace(/有大量关于/g,'尚缺乏关于');
   if(/\b(?:seascapes?|reefs?|parrotfishes)\b/i.test(s)){
     if(/\bparrotfish(?:es)?\b/i.test(s))t=t.replace(/鹦鹉鱼/g,'鹦嘴鱼');
     if(/\bseascape structure\b/i.test(s))t=t.replace(/海景结构/g,'海洋景观格局');
@@ -656,6 +661,31 @@ function contextualChinese(s,text){
 // A model can turn "how are X and Y related?" into "does Y increase X?".
 // Localize the two nominal operands independently and keep the relation fixed.
 async function relationChinese(s,translate,field){
+  const household=s.match(/^Household-level data (?:which|that) examin(?:e|es|ing) the economic impact of (.{2,70}) on households (?:is|are|remains?) limited (?:for|in) LMICs\.$/);
+  if(household)return '中低收入国家（LMICs）关于'+await noun(household[1])+'对家庭经济影响的家庭层面数据有限。';
+  // Training and diet qualify the association, not the two correlated outcomes.
+  if(/\bchanges in (?:lean(?: body)? mass|muscle mass|fat mass)\b/i.test(s)){
+    const measures={'lean mass':'瘦体重','lean body mass':'瘦体重','muscle mass':'肌肉量','fat mass':'脂肪量',strength:'肌力',endurance:'肌耐力',power:'肌肉功率'};
+    const modes={resistance:'抗阻训练',concurrent:'联合训练',endurance:'耐力训练',aerobic:'有氧训练',CT:'联合训练（CT）',RT:'抗阻训练（RT）'};
+    const mode=v=>modes[v]||v.replace(/^(resistance|concurrent|endurance|aerobic)(?: training)?/i,(_,k)=>modes[k.toLowerCase()]).replace(/ \(([A-Z]+)\)/,'（$1）');
+    const limited=s.match(/^There is a paucity of (?:information|evidence|research) (?:regarding|on) whether (?:potential )?associations? between changes in (lean(?: body)? mass|muscle mass|fat mass) and (?:muscle )?(strength|endurance|power) exists? (?:with|after|following) (CT|RT|(?:concurrent|resistance|endurance|aerobic) training)\.$/i);
+    if(limited)return '目前缺乏证据说明'+mode(limited[3])+'后，'+measures[limited[1].toLowerCase()]+'的变化与'+measures[limited[2].toLowerCase()]+'的变化是否相关。';
+    const study=s.match(/^(?:What is the (?:association|relationship)|The (?:purpose|aim) of this study was to (?:investigate|examine|assess) the (?:relationship|association)) between changes in (lean(?: body)? mass|muscle mass|fat mass)(?:,| with| and) (.{3,65}?)(?: adaptation responses)?(?: in ([a-z -]+?))? following (.{3,76}?) with (.{3,115}?)(?: in ([a-z -]+))?[?.]$/i);
+    if(study){
+      const outcomes=study[2].toLowerCase().split(/,? and |, /).map(k=>measures[k.replace(/^muscle /,'')]);
+      const arms=study[4].split(' or ');
+      const pop=(study[3]||study[6]||'').match(/^(?:(resistance|endurance)-trained )?(young )?(males|females|men|women|adults|participants)$/i);
+      const doses=study[5].match(/^(?:two (?:different )?)?daily (high[- ]?)?protein (?:doses|intakes) \((\d+(?:\.\d+)?) or (\d+(?:\.\d+)?) (g\s*[.·]\s*kg\s*[−-]1\s*[.·]\s*d\s*[−-]1|g\/kg\/d)\s*\)$/i);
+      const diet=doses?(doses[1]?'高蛋白饮食，':'')+'每日蛋白质摄入量为 '+doses[2]+' 或 '+doses[3]+' '+doses[4].replace(/\s/g,'').replace(/\./g,'·'):
+        /^(?:differing|different) high[- ]protein diets$/i.test(study[5])?'不同的高蛋白饮食':'';
+      if(pop&&diet&&outcomes.every(Boolean)&&arms.every(k=>/^(?:CT|RT|(?:concurrent|resistance|endurance|aerobic)(?: training)?(?: \([A-Z]{2,4}\))?)$/i.test(k))){
+        const who=(pop[1]?'有'+mode(pop[1])+'经验的':'')+(pop[2]?'青年':'')+({males:'男性',men:'男性',females:'女性',women:'女性',adults:'成人',participants:'参与者'})[pop[3].toLowerCase()];
+        const context=who+'接受'+arms.map(mode).join('或')+(doses&&!doses[1]?'，':'并采用')+diet;
+        const relation=measures[study[1].toLowerCase()]+'的变化与'+outcomes.join('、')+'的变化';
+        return s.endsWith('?')?context+'后，'+relation+'有何关联？':'本研究旨在考察'+context+'时，'+relation+'之间的关系。';
+      }
+    }
+  }
   // Keep the comparison arm and its eligibility clause attached to the outcome.
   const controls=s.match(/^Do (?:the )?(.{3,80}) differ from (?:the ones|those) of (?:a|the) control group of (children|students|participants)( who .{3,110})?\?$/i);
   if(controls){
@@ -783,6 +813,7 @@ async function relationChinese(s,translate,field){
     const symbol=raw.match(/ \([A-Z]{1,8}\)$/)?.[0]||'';
     const name=raw.slice(0,raw.length-symbol.length);
     const k=name.toLowerCase();
+    if(k==='depression')return '抑郁'+symbol;
     if(k==='sports group participation')return '参加体育团体活动'+symbol;
     const nlp={'generic summarization':'通用摘要生成','query-focused summarization':'面向查询的摘要生成',queries:'查询',documents:'文档',summaries:'摘要'};
     if(Object.hasOwn(nlp,k))return nlp[k]+symbol;

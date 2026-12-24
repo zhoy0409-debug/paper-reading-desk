@@ -412,3 +412,13 @@ const population=study('Correlates of participation among older adults',[
   'The purpose of this study was to identify the behavioral and environmental correlates of participation among older adults.'
 ]);
 assert.match(population.q.text,/associated with participation among older adults/);
+const factorsStudy=study('Economic trends across regions',[
+  'The aim of this study was to assess the association between regional income and education, debt and savings, to understand how these variables are related.'
+]);
+assert.equal(factorsStudy.q.text,'What is the relationship between regional income and education, debt and savings?');
+const brokenRows=[{page:1,text:'Introduction'},{page:1,text:'Regional data on seasonal rainfall'},
+  {page:2,text:'across highland communities are limited in northern countries. Other evidence follows.'}];
+const crossPage={aims:[],background:[]};
+intent.refine(crossPage,{title:'Regional rainfall in highland communities',rows:brokenRows,passages:D.sentences(brokenRows)});
+assert.equal(crossPage.background[0].sources[0].page,2);
+assert.equal(crossPage.background[0].quote,brokenRows[1].text);

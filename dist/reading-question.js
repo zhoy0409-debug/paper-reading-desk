@@ -526,7 +526,7 @@
           return supported('What factors are associated with '+same[1]+'?',firstAim,evidence);
         return supported('What factors are associated with '+target+'?',firstAim);
       }
-      const pair=firstAim.text.match(/^We (?:aim(?:ed)?|seek|sought|set out) to (?:examine|explore|assess|investigate|determine|quantify) the (?:relationship|association|link) between (.{3,72}?) and (.{4,137}?)(?: to (?:broaden|advance|enhance|improve) our understanding of .+)?\.$/i);
+      const pair=firstAim.text.match(/^(?:We (?:aim(?:ed)?|seek|sought|set out)|The (?:main |primary )?(?:aim|objective|purpose) of (?:this|the present|our) (?:study|paper|work) (?:was|is)) to (?:examine|explore|assess|investigate|determine|quantify) the (?:relationship|association|link) between ([^.;]{3,72}?) and ([^.;]{4,137}?)(?:,? to (?:(?:broaden|advance|enhance|improve) our understanding of|understand how|determine whether) .+)?\.$/i);
       if(pair){
         const q=supported('What is the relationship between '+pair[1]+' and '+pair[2]+'?',firstAim);
         if(q)return q;

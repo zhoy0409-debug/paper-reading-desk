@@ -9,6 +9,9 @@ assert.doesNotMatch(await mapChinese('We measured emptying parameters.',async()=
 const title='Attraction–Repulsion Spectrum in Neighbor Embeddings';
 assert.equal(await mapChinese(title,async()=>{throw Error('Exact terms already known')}),'邻域嵌入中的吸引力与排斥力谱');
 const known=async()=>{throw Error('Phrase must be grounded in the supplied terms')};
+assert.match(await mapChinese('What is the association between changes in muscle mass, muscle power and endurance following concurrent or resistance training with different high-protein diets in endurance-trained young females?',known),/有耐力训练经验的青年女性.*联合训练或抗阻训练.*肌肉量的变化与肌肉功率、肌耐力的变化/);
+assert.match(await mapChinese('The aim of this study was to examine the association between changes in lean mass with muscle strength in adults following Resistance training (RT) or Concurrent training (CT) with two daily high protein intakes (1.2 or 2.4 g.kg −1 .d −1 ).',known),/抗阻训练（RT）或联合训练（CT）.*1\.2 或 2\.4 g·kg−1·d−1.*瘦体重的变化与肌力的变化/);
+assert.match(await mapChinese('There is a paucity of evidence on whether associations between changes in fat mass and power exist after RT.',known),/缺乏证据.*抗阻训练（RT）.*脂肪量.*肌肉功率/);
 assert.match(await mapChinese('Do receptive language scores differ from T2 to T4?',async()=>'接受的语言分数从T2到T4不同吗？'),/语言理解得分从T2到T4是否发生变化/);
 assert.equal(await mapChinese('Do students’ receptive grammar scores differ from those of a control group of students who also attended PRE but without teachers’ training?',known),'学生的语法理解得分与同样参加 PRE 项目但教师未接受培训的对照组学生的相应表现是否有差异？');
 assert.equal(await mapChinese('What factors are associated with variation in call duration and acoustic structure of bird alarm calls?',async s=>s==='bird'?'鸟类':s),'哪些因素与鸟类警戒叫声的持续时间和声学结构变化相关？');

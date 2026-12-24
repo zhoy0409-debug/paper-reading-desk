@@ -442,6 +442,19 @@
           gaps.push({text:p.text,quote:p.text,page:p.page,role:'gap',check:'source',score:24});
       }
     }
+    // A column footer can separate the subject of a data limitation from
+    // its predicate. Only join an unfinished noun phrase to a lowercase
+    // continuation directly at the next page's start. Keep both quotations.
+    if(!commentary){
+      for(let page=1;page<Math.min(5,pages);page++){
+        const next=rows.filter(r=>r.page===page+1&&!r.fig).slice(0,3).map(r=>r.text).join(' ').replace(/\s+/g,' ');
+        const right=next.match(/^([a-z][^.;?!]{6,86}?\b(?:is|are|remain|remains) (?:very |still |extremely )?(?:limited|scarce|lacking|unavailable)(?: (?:for|in|among) [^.;?!]{2,42})?)[.;]/);
+        if(!right)continue;
+        const left=rows.filter(r=>r.page===page&&!r.fig).slice(-20).map(r=>r.text?.match(/(?:^|\. )([A-Z][\w-]+(?: [\w-]+){0,3} (?:data|evidence|research|information) (?:which|that|on|about|regarding) [a-z -]{4,87})$/)?.[1]).filter(Boolean).at(-1);
+        if(!left||overlap(left+' '+right[1],words)<2)continue;
+        gaps.push({role:'gap',text:left+' '+right[1]+'.',quote:left,page,check:'source',score:29,sources:[{page:page+1,quote:right[1],check:'source'}]});
+      }
+    }
     if(gaps.length)take(gaps,background);
     else if(!taken.length)take(rationales,background);
     if(commentary)for(const a of aims){
