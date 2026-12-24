@@ -294,3 +294,14 @@ assert.match(observations.text,/changes in mobility and balance.*3 months/i);
 assert.doesNotMatch(observations.text,/positive/);
 assert.equal(observations.sources.length,2);
 assert.doesNotMatch(Q.resolve({title:pilot,rows:[{page:1,text:pilot},sessions,{...endPoints,page:5}]}).text,/mobility/);
+const mechanism='The underlying mechanisms in stressed materials remain to be elucidated.';
+const directional='Thermal stress reduces signal strength and increases background noise';
+const inquiry=Q.resolve({title:directional,rows:[{page:1,text:directional}],
+  gaps:[{role:'gap',page:2,text:'Thermal stress affects signal measurements. '+mechanism,quote:mechanism}]});
+assert.match(inquiry.text,/How does thermal stress affect signal strength and background noise, and what mechanisms are involved/i);
+assert.equal(inquiry.sources[0].page,2);
+const measureGoal='We examined the utility of temperature as a population-level surrogate endpoint for recovery in a pooled analysis using data from adult patients receiving therapy.';
+const measuredTime='The week 6 temperature value was the primary surrogate endpoint.';
+const measuredQ=Q.resolve({rows:[{page:1,text:measuredTime}],aims:[{text:measureGoal,quote:measureGoal,role:'aim',page:2}]});
+assert.match(measuredQ.text,/week 6 temperature value/);
+assert.equal(measuredQ.sources[0].quote,measuredTime.slice(0,-1));

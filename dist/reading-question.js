@@ -499,6 +499,10 @@
         const body=lines.join(' ').replace(/\s+/g,' ');
         const source=match=>({page,quote:match[0],check:'source'});
         let m;
+        if(/^What data are available for imaging /i.test(topic)&&(m=body.match(/\bparticipants (?:received|underwent) [^.]{3,100} and completed ([a-z -]{3,40} (?:scales|questionnaires)) and ([\w -]{3,45} scans) before and after\b/i))){
+          const q=supported(topic.replace('What data are available for imaging ','How can data from '+m[1]+' and '+m[2]+' be used to study '),evidence,source(m));
+          if(q)return q;
+        }
         if(tool&&(m=body.match(/(?:metric or )?distance functions? between ([^,.;]{4,90})[,.;]/i))&&overlap(m[1],headline)>=2)
           return supported('How can '+tool[1]+' quantify distances between '+m[1]+'?',evidence,source(m));
         if(optics&&(m=body.match(/\bwe (?:demonstrate|achieve|evaluate) (near[ -]diffraction[- ]limited|submicron|high[- ]resolution)[^.!?]{6,160}/i))&&overlap(headline,m[0])>=1)
@@ -558,6 +562,13 @@
       // The direction in a conclusion is not necessarily a premise of the study.
       if(claim&&/^How does /i.test(question)&&
         (gaps.some(n=>n.role==='gap')||rows.some(r=>r.page<=2&&/\b(?:we (?:show|found|find|demonstrate)|unclear|unknown|unresolved)\b/i.test(r.text)))){
+        const mechanism=gaps.find(g=>g.role==='gap'&&overlap(g.text,headline)>0&&
+          /\bmechanisms? (?:in [\w -]{2,45} )?(?:are|is|remain|remains) (?:unknown|unclear|poorly understood|to be (?:explored|elucidated))\b/i.test(g.text));
+        const paired=claim[3].match(/^([^,;]{3,72}) and (?:increases|decreases|enhances|promotes|suppresses|inhibits|reduces|improves|impairs) (.{4,96})$/i);
+        if(mechanism&&paired&&/^(?:increases|decreases|enhances|promotes|suppresses|inhibits|reduces|improves|impairs)$/i.test(claim[2])){
+          const neutral=supported('How does '+phrase(claim[1])+' affect '+paired[1]+' and '+paired[2]+', and what mechanisms are involved?',evidence,mechanism);
+          if(neutral)return neutral;
+        }
         const finding=question.replace(/^How does /,'Does ');
         return {...evidence,text:finding};
       }
@@ -609,16 +620,42 @@
           if(!valid||full.length<=code.length+2)continue;
           const source={page,quote:full+hit[0],check:'source'};
           const old=known.get(code);
-          known.set(code,old!==undefined&&norm(old?.full)!==norm(full)?null:old||{full,source});
+          // A trailing plural on an otherwise identical multiword definition
+          // does not introduce a second meaning. Keep the first verbatim form.
+          const a=norm(old?.full),b=norm(full);
+          const same=old&&(a===b||size>1&&(a+'s'===b||b+'s'===a));
+          if(old===undefined)known.set(code,{full,source});
+          else if(!same)known.set(code,null);
           break;
         }
       }
     }
     return known;
   }
+  // Qualifiers must describe the same endpoint or comparison. Keep a second
+  // passage for each added fact and never extract a result as a premise.
+  function qualify(item,rows){
+    const text=item.text;
+    const surrogate=text.match(/^Can (.{3,70}) serve as .+ surrogate (?:endpoint|marker)\b/i);
+    const benchmark=text.match(/^How do (.+? methods) compare in (.+, and which factors .+)$/i);
+    const ensemble=text.match(/^How can (.{2,40}) be used for estimation of (.{4,115}) ensemble analyses on (.{2,35} scales)\?$/i);
+    if(ensemble)return {...item,text:'How can '+ensemble[1]+' generate ensemble estimates of '+ensemble[2]+' across '+ensemble[3]+'?'};
+    if(!surrogate&&!benchmark)return item;
+    for(const [page,lines] of earlyPages(rows)){
+      const body=lines.join(' ').replace(/(\p{Ll})- (?=\p{Ll})/gu,'$1');
+      let m,q;
+      if(surrogate&&(m=body.match(/\b(?:the )?((?:day|week|month|year) \d+ )([a-z -]{3,70}?) (concentration|level|score|value) was the primary surrogate (?:outcome|endpoint)\b/i))&&norm(m[2])===norm(surrogate[1]))
+        q=text.replace(surrogate[1],'the '+m[1]+m[2]+' '+m[3]);
+      if(benchmark&&(m=body.match(/\bwe (?:also )?included (?:two|three|four|five|several|\d+) ([\w-]+) based methods[^.;]{0,120}\bcomparison of ([\w-]+ methods)\b/i))&&norm(m[2])===norm(benchmark[1]))
+        q='How do '+benchmark[1]+' compare with '+m[1]+' methods in '+benchmark[2];
+      if(q&&usable(q))return supported(q,item,{page,quote:m[0],check:'source'});
+    }
+    return item;
+  }
   function resolve(input){
-    const result=core(input)||{text:'Central question pending',en:'Central question pending',zh:'核心科学问题待确认',unresolved:true};
+    let result=core(input)||{text:'Central question pending',en:'Central question pending',zh:'核心科学问题待确认',unresolved:true};
     if(result.unresolved||result.en||han(result.text))return result;
+    result=qualify(result,input.rows||[]);
     const wanted=new Set(result.text.match(/\b(?:[A-Z]{2,7}|[A-Z][a-z]{3,7})\b(?![‑-]| v\d)/g)||[]);
     if(!wanted.size)return result;
     const defs=definitions(input.rows||[],wanted);
@@ -628,6 +665,16 @@
       if(!present&&result.text.includes('('+code+')'))continue;
       const full=/^[A-Z][a-z]+[ -][a-z]/.test(def.full)?def.full[0].toLowerCase()+def.full.slice(1):def.full;
       let expanded=present?result.text:result.text.replace(new RegExp('\\b'+code+'\\b'),full);
+      if(expanded.length>240&&/^[A-Z]{2,6}$/.test(code)){
+        // Drop optional parenthetical short forms only if a PDF-defined full
+        // name is already printed and the code is not used elsewhere.
+        expanded=expanded.replace(/ \(([A-Z]{2,6}s?)\)/g,(v,short,pos)=>{
+          const def=defs.get(short);
+          const initials=expanded.slice(0,pos).split(/[ -]/).slice(-short.replace(/s$/,'').length).map(x=>x[0]).join('').toUpperCase();
+          const spelled=def&&norm(expanded.slice(0,pos)).endsWith(norm(def.full))||initials===short.replace(/s$/,'');
+          return spelled&&expanded.split(short).length===2?'':v;
+        });
+      }
       if(!present&&/\b(?:index|scale|model|score|ratio)$/i.test(full)&&result.text.startsWith('Can '+code+' '))
         expanded=expanded.replace(/^Can /,'Can the ');
       if(!usable(expanded))continue;
