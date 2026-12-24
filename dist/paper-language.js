@@ -18,7 +18,7 @@
     };
   }
   const glossary=loadModule('discipline-glossary.js?rev=0416');
-  const science=loadModule('scientific-translation.js?rev=0422');
+  const science=loadModule('scientific-translation.js?rev=0429');
   const runtime=loadModule('vendor/bergamot/translator.js?rev=0418');
   const logged=new WeakSet();
   function report(error,context){
@@ -55,7 +55,17 @@
       const active=engine;active.catch(()=>{if(engine===active)engine=null});
     }
     const translator=await engine;
-    const response=await translator.translate({from,to:from==='en'?'zh':'en',text,html:false,priority});
+    const request={from,to:from==='en'?'zh':'en',text,html:false,priority};
+    let response;
+    try{response=await translator.translate(request)}
+    catch(error){
+      // A first-load cache write can fail when tabs fetch the same model.
+      // Reuse the engine and verified buffers. Never retry a digest error.
+      if(error?.stage!=='download'||navigator.onLine===false)throw error;
+      console.warn('[Reading Desk · paper · retry download]',error);
+      await new Promise(resolve=>setTimeout(resolve,350));
+      response=await translator.translate({...request});
+    }
     if(typeof response?.target?.text!=='string'||!response.target.text.trim())
       throw Object.assign(new Error('Bergamot returned no translation'),{stage:'empty'});
     return response.target.text;

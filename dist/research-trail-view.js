@@ -47,10 +47,13 @@
       }[item.role];
       if(label)actions.append(ui('small',...label));
       if(item.kind==='contribution')actions.append(ui('small','方法或资源贡献','Method or resource'));
-      if(item.quote&&item.quote!==item.text&&!item.figure){
-        const support=element('details',item===q?'trail-origin':'trail-proof');
+      if(item.listed&&item!==q)actions.append(ui('small','作者列出的问题','Author’s question'));
+      const parallel=item.quote===item.text&&/[a-z]{3,}/i.test(item.quote||'')&&!/[\u3400-\u9fff]/.test(item.quote);
+      if(item.quote&&(item.quote!==item.text||parallel)&&!item.figure){
+        const support=element('details',item===q&&!parallel?'trail-origin':'trail-proof');
+        if(parallel)support.classList.add('trail-translation-source');
         const title=item.quote===paper.title;
-        support.append(item!==q?ui('summary','查看原文表述','View original wording'):title?ui('summary','依据论文题名提炼 · 查看题名','Based on the title · View title'):
+        support.append(item!==q||parallel?ui('summary','查看原文表述','View original wording'):title?ui('summary','依据论文题名提炼 · 查看题名','Based on the title · View title'):
           ui('summary','查看提问依据','View the wording behind this question'));
         for(const part of [item,...(item.sources||[])]){
           if(!part.quote)continue;
@@ -91,6 +94,14 @@
     if(q&&!q.unresolved){
       const heading=ui('h2','核心科学问题','Central research question');host.append(heading);
       passage(host,q);
+    }
+    if(data.questions?.length){
+      const list=element('details','trail-more trail-questions');
+      list.append(ui('summary','作者列出的研究问题（'+data.questions.length+'）','Questions posed by the authors ('+data.questions.length+')'));
+      list.addEventListener('toggle',()=>{
+        if(list.open&&list.childElementCount===1)data.questions.forEach(item=>passage(list,item));
+      });
+      host.append(list);
     }
     const prior=section('prior','前人做到哪一步','What earlier work established');
     prior.append(ui('small','据本文对前人工作的叙述','As described by the authors of this paper'));

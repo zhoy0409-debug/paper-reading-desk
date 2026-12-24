@@ -37,7 +37,7 @@ For questions about a method or a group, start with the paper’s own caption an
 
 The web address stays the same after each update. On Windows x64, close the old reader and open `Reading-Desk-Windows-x64.exe` once. Keep the launcher window open while reading. Use **Updates** for future versions.
 
-[English user guide](README.en.md) · [Download for Windows](https://github.com/zhoy0409-debug/paper-reading-desk/releases/download/v0.4.28/Reading-Desk-Windows-x64.exe) · [PDF checks across 38 journals](https://github.com/zhoy0409-debug/paper-reading-desk/blob/main/docs/journal-layouts.md)
+[English user guide](README.en.md) · [Download for Windows](https://github.com/zhoy0409-debug/paper-reading-desk/releases/download/v0.4.29/Reading-Desk-Windows-x64.exe) · [PDF checks across 38 journals](https://github.com/zhoy0409-debug/paper-reading-desk/blob/main/docs/journal-layouts.md)
 
 ---
 
@@ -78,4 +78,4 @@ The web address stays the same after each update. On Windows x64, close the old 
 
 网页版更新后，刷新原来的网址即可。使用 Windows 64 位版时，请先关闭旧版，再双击 `Reading-Desk-Windows-x64.exe`。阅读期间保留启动窗口。旧版用户需要手动换用一次，之后可在「版本更新」里升级。
 
-[中文使用指南](README.zh-CN.md) · [下载 Windows 便携版](https://github.com/zhoy0409-debug/paper-reading-desk/releases/download/v0.4.28/Reading-Desk-Windows-x64.exe) · [查看 38 种期刊的 PDF 实测结果](https://github.com/zhoy0409-debug/paper-reading-desk/blob/main/docs/journal-layouts.zh-CN.md)
+[中文使用指南](README.zh-CN.md) · [下载 Windows 便携版](https://github.com/zhoy0409-debug/paper-reading-desk/releases/download/v0.4.29/Reading-Desk-Windows-x64.exe) · [查看 38 种期刊的 PDF 实测结果](https://github.com/zhoy0409-debug/paper-reading-desk/blob/main/docs/journal-layouts.zh-CN.md)

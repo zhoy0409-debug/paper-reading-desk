@@ -368,7 +368,10 @@ export async function translatePassage(original,from,translate,{field='auto'}={}
     const body=fig?s.slice(fig[0].length):s;
     const parallel=comparisonCaption(body);
     if(parallel){lines.push((fig?'图 '+fig[1]+'　':'')+parallel);continue}
-    const keys=[...new Set([...body.matchAll(/\b(?:q(?:RT-)?PCR|mRNA|[A-Z]\d+[\w-]*|[A-Z]{2,8}-[A-Z0-9]+(?:[-–][A-Z0-9]+)*|[A-Z]{2,}\d*|[A-Z][a-z]+[A-Z][A-Za-z\d]*|[Aa]baucin)\b/g)].map(m=>m[0]))];
+    // A Norwegian hostname ends in ".no". Protect it verbatim and test the
+    // remaining prose for negation, including "no" elsewhere in this sentence.
+    const hosts=/\b(?:[a-z\d-]+\.)+no\b/gi;
+    const keys=[...new Set([...(body.match(hosts)||[]),...[...body.matchAll(/\b(?:q(?:RT-)?PCR|mRNA|[A-Z]\d+[\w-]*|[A-Z]{2,8}-[A-Z0-9]+(?:[-–][A-Z0-9]+)*|[A-Z]{2,}\d*|[A-Z][a-z]+[A-Z][A-Za-z\d]*|[Aa]baucin)\b/g)].map(m=>m[0])])];
     const terms=terminology.filter(([en])=>body.toLowerCase().includes(en.toLowerCase())&&
       !matched.some(m=>m.original.toLowerCase().includes(en.toLowerCase())));
     const prepared=readableProse(body).replace(/\bIn cellulo validation\b/gi,'Validation in cells').replace(/\bin cellulo\b/gi,'in cells').replace(/\bmaybe (?=activated\b)/gi,'may be ');
@@ -412,7 +415,7 @@ export async function translatePassage(original,from,translate,{field='auto'}={}
     const panelRefs=s=>Array.from(s.matchAll(/\(([a-z])\)|[（(]([a-z])[)）]|(?:图|小图)\s*([a-z])\b/gi),m=>(m[1]||m[2]||m[3]).toLowerCase()).sort().join(',');
     const facts=missingSide||lostIdentifier||!quantitiesAgree(body,result)||figures(body)!==figures(result)||tables(body)!==tables(result)||concentrations(body)!==concentrations(result)||
       keys.some(k=>!result.includes(k)&&!matched.some(m=>m.original===k&&result.includes(m.value)))||
-      panelRefs(body)!==panelRefs(result)||(/\b(?:not|no|without)\b/i.test(body)&&!/[无不未没非]/.test(result));
+      panelRefs(body)!==panelRefs(result)||(/\b(?:not|no|without)\b/i.test(body.replace(hosts,' '))&&!/[无不未没非]/.test(result));
     const missingTerm=matched.some(m=>!result.includes(m.value))||terms.some(([en,zh])=>!result.toLowerCase().includes(en.toLowerCase())&&!result.includes(zh))||
       compounds(body,fig?fieldTerms(body,field):matched).some(c=>!result.includes(c.value));
     const echoed=body&&body===result&&/[a-z]{2}/i.test(body);
@@ -426,6 +429,219 @@ export async function translatePassage(original,from,translate,{field='auto'}={}
 }
 // A scientific sentence can lose a number or identifier during translation.
 // Retry with protected spans, then run the same factual checks again.
+// Disambiguate only with positive source context and a matching rendering.
+// Retain quantities, identifiers and polarity. A lack of reporting is not
+// evidence of a null effect.
+function contextualChinese(s,text){
+  let t=text.replace(/([\u3400-\u9fff])\s+(?=[\u3400-\u9fff])/gu,'$1');
+  if(/\btask-specific training\b/i.test(s))t=t.replace(/特定任务培训/g,'任务特异性训练').replace(/该培训/g,'该训练');
+  if(/\bcumbersome\b/i.test(s)&&/\b(?:device|exoskeleton|orthos)[a-z]*/i.test(s))
+    t=t.replace(/繁琐的/g,'笨重的').replace(/和复杂的使用/g,'且操作复杂').replace(/使它们不切实际的标准临床使用/g,'难以用于常规临床实践');
+  if(/\b(?:treadmill|gait|motor learning)\b/i.test(s)&&/\baftereffects?\b/i.test(s))
+    t=t.replace(/后遗症/g,'后效应').replace(/跑步机诱导的后效应转移到地面行走是不完整的/g,'跑台训练产生的后效应不能完全迁移到地面行走中');
+  if(/\bbarriers to participating\b/i.test(s))t=t.replace(/参与的众多障碍[。.]?\s*PA\s*和锻炼/g,'参加身体活动（PA）和锻炼的多种障碍').replace(/需要大量时间承诺往返运动设施/g,'往返运动场所耗时较长');
+  if(/\bthis learning style\b/i.test(s))t=t.replace(/这种学习风格/g,'这种学习方式');
+  if(/\bepiphytes?\b/i.test(s))t=t.replace(/附核|表观石|表观生物|附生物|附生菌|附生藻|附体|附生植物植物/g,'附生植物');
+  if(/\bmicroclimat/i.test(s))t=t.replace(/小气候/g,'微气候').replace(/^([^，。]+)如何变化在([^，。?？]+)[?？]$/,'$2内的$1如何变化？');
+  if(/\bclouds?\b/i.test(s))t=t.replace(/云细胞之间的面积和间距/g,'云胞的面积和间距').replace(/云细胞/g,'云胞').replace(/细胞模式/g,'云胞分布格局');
+  if(/\bpoor understanding\b/i.test(s))t=t.replace(/理解不力/g,'理解不足');
+  if(/\bpeer feedback\b/i.test(s))t=t.replace(/同行反馈/g,'同伴反馈');
+  if(/\bRDM instruction\b/i.test(s))t=t.replace(/RDM指令/g,'RDM教学');
+  if(/\bperceived .{2,50} support from\b/i.test(s))t=t.replace(/(?:教师|老师)的感知教学支持/g,'学生感受到的教师教学支持');
+  if(/\bsolute concentrations?\b/i.test(s)&&!/\b(?:solvent|volume) concentrations?\b/i.test(s))t=t.replace(/舒尔特?浓度|体积聚|体积浓度|溶液浓度|溶解浓度|溶剂浓度/g,'溶质浓度');
+  if(/\b(?:learning|SRL) phases\b/i.test(s))t=t.replace(/准备[,，]\s*表演[,，]\s*反思/g,'准备、执行、反思');
+  if(/\b(?:mind[- ]flow|flow experience)\b/i.test(s))t=t.replace(/思维流动体验|思想流动体验/g,'心流体验');
+  if(/\b(?:pixels?.{2,50}aperture|aperture.{2,80}pixels?)\b/i.test(s)&&/\b(?:LSP|photometr|telescope|light curves?)\b/i.test(s))t=t.replace(/光圈/g,'测光孔径');
+  if(/\bas the sole predictor\b/i.test(s))t=t.replace(/预测来自(.{2,42}?)信息的未来(.{2,20}?)作为唯一的预测因子/g,'以$1为唯一预测因子预测未来$2');
+  if(/\breuse pipeline\b/i.test(s))t=t.replace(/重用管道/g,'复用流程');
+  if(/\bnaturalistic store laborator/i.test(s))t=t.replace(/自然主义商店实验室/g,'模拟真实购物环境的实验商店');
+  if(/\bflowing drainage networks?\b/i.test(s))t=t.replace(/流动排水网络|流动的排水网络|流动的排水网/g,'有水流动的河网').replace(/排水网络/g,'河网').replace(/流水化学/g,'溪流水化学').replace(/间歇性流动动力学/g,'间歇性河流的流动变化');
+  if(/\black of research on how\b/i.test(s)&&/缺乏对.{3,78}的有效性[。.]?$/.test(t))
+    t=t.replace(/缺乏对(.{3,78})的有效性([。.]?)$/,'缺乏对$1的有效性的研究$2');
+  if(/\bPTMs?\b/.test(s))t=t.replace(/软件依赖性/g,'软件依赖项').replace(/PTM的重用/g,'PTM的复用');
+  if(/\b(?:few|very few).{0,24}if any/i.test(s))t=t.replace(/很少有\(如果有的话\)研究了/g,'几乎没有研究考察过').replace(/对公众对/g,'对公众的').replace(/对公众的极端高温的风险看法/g,'对公众极端高温风险感知');
+  if(/\brecovery from\b/i.test(s))t=t.replace(/表现出从(.{3,35})中恢复过来的改善/g,'在经历$1后恢复得更好');
+  if(/\b(?:intermittency|IWS)\b/.test(s))t=t.replace(/间歇性测量/g,'供水间歇性指标');
+  if(/\bannotated\b/i.test(s))t=t.replace(/带有带注释的/g,'包含已标注的');
+  if(/\bregistries\b/i.test(s)&&/\bPV\b/.test(s))t=t.replace(/注册表构建官方PV统计(\d+)/g,'光伏设施登记清单用于编制官方光伏统计数据时的可靠性[$1]').replace(/(时的可靠性\[\d+\])的可靠性/g,'$1');
+  if(/\bnon-hospital settings?\b/i.test(s))t=t.replace(/以非医院设置|非医院环境/g,'院外环境').replace(/患者结果/g,'患者结局').replace(/的?当前临床应用[，,]\s*院外环境/g,'在院外环境中的临床应用');
+  if(/\b(?:dialects?|varieties|linguistic variants?|language variations?)\b/i.test(s))t=t.replace(/跨语言语言变体/g,'不同语言变体间').replace(/关于方言和语言变体MT的现有数据的基准/g,'基于现有方言和语言变体机器翻译数据的评测基准');
+  if(/\bdespite the potential\b/i.test(s))t=t.replace(/尽管与([^。，]{2,42})相关的潜在([^。，]{2,24})。$/,'尽管$1可能带来$2。');
+  if(/\bpush-off\b/i.test(s))t=t.replace(/推出运动学/g,'蹬地运动学');
+  if(/\bAR-FOV\b/.test(s))t=t.replace(/AR-FOV尺寸/g,'增强现实视场（AR-FOV）的大小');
+  if(/\b(?:marine )?stratocumulus\b/i.test(s))t=t.replace(/平流层|层状积云/g,'层积云');
+  if(/\bmight explain\b/i.test(s))t=t.replace(/可以解释/g,'可能解释');
+  if(/\bGLOFs?\b/.test(s)&&/\bice-dammed lakes\b/i.test(s))t=t.replace(/导致冰坝湖泊逐渐变大的GLOF的过程/g,'导致冰坝湖溃决洪水（GLOF）规模逐渐增大的过程');
+  if(/\bvulnerabilit(?:y|ies)\b/i.test(s)&&/\b(?:risk perception|hazards?|climate|health|poverty|socioeconomic|disaster|emergency|social|heat)\b/i.test(s))
+    t=t.replace(/漏洞|弱点/g,'脆弱性因素').replace(/所?经历的脆弱性因素/g,'面临的脆弱性因素').replace(/极端热风险/g,'极端高温风险').replace(/第一响应者/g,'一线应急人员');
+  if(/\bmetro area\b/i.test(s))t=t.replace(/地铁区/g,'都会区');
+  if(/\b(?:nurse|community|clinician|therapist)[- ]delivered\b/i.test(s))t=t.replace(/交付的/g,'实施的');
+  if(/\bstep[- ]counts?\b/i.test(s))t=t.replace(/逐步增加/g,'步数增加').replace(/步进计数/g,'步数');
+  if(/\breported .{3,100}, but not changes? in\b/i.test(s))
+    t=t.replace(/(报告了.{2,80})[,，]\s*但(.{2,92}?)没有变化/u,'$1，但未报告$2的变化');
+  if(/\bimproved recovery\b/i.test(s)&&!/(?:改善|更好|更快|增强)/.test(t))
+    t=t.replace(/(?:表现出)?从([^。，]{2,45})中恢复过来/u,'在$1后恢复得更好');
+  if(/\bfor relaxation purposes\b/i.test(s)&&!t.includes('放松'))
+    t=t.replace(/习惯性音乐收听|经常听音乐/g,'经常为放松而听音乐');
+  if(/\b(?:piped )?water intermittency\b/i.test(s))
+    t=t.replace(/管道水的?间歇性/g,'管道间歇供水').replace(/水的间歇性/g,'间歇供水').replace(/水感知/g,'对供水的看法').replace(/间歇供水测量/g,'间歇供水指标');
+  if(/\bsoft grippers?\b/i.test(s))t=t.replace(/柔软的(?:夹持器|抓手)|软抓握|软抓手/g,'柔性夹爪');
+  if(/\bdelicate fruits?\b/i.test(s))t=t.replace(/精致的水果/g,'易损果实').replace(/不破坏或干扰环境/g,'不损伤果实或干扰周围环境');
+  if(/\bpick[ -]and[ -]?place\b/i.test(s))t=t.replace(/选秀和地点操作|并放置操作|拾取和放置操作/g,'取放操作');
+  if(/\bcoral bleaching\b/i.test(s))t=t.replace(/漂白/g,'白化');
+  if(/\bchallenges in\b/i.test(s))t=t.replace(/标准化带来了哪些挑战/g,'标准化面临哪些挑战');
+  if(/\b(?:PV|photovoltaic)\b/.test(s))t=t.replace(/PV库存/g,'光伏设施清单（PV）').replace(/PV阵列映射管道/g,'光伏阵列制图流程（PV）').replace(/太阳能农场/g,'光伏电站');
+  if(/\b(?:dataset|learning|segmentation|image|annotation|model)\w*\b/i.test(s))
+    t=t.replace(/分布移位/g,'分布偏移').replace(/分割掩码/g,'分割掩膜').replace(/地面真相/g,'真实标注');
+  if(/\b(?:complex systems?|collective|agent[- ]based|self[- ]organizing)\b/i.test(s)&&/\bemergent behavio[u]?r/i.test(s))t=t.replace(/紧急行为|新兴行为/g,'涌现行为');
+  if(/\btopological phases?\b/i.test(s))t=t.replace(/拓扑阶段/g,'拓扑相');
+  if(/\bgeography learning\b/i.test(s))t=t.replace(/地理学(?!习|科)/g,'地理学习');
+  if(/\b(?:physiological data|signals) of brain waves/i.test(s))t=t.replace(/脑电波更现实和客观的生理数据/g,'更真实、客观的脑电生理数据');
+  if(/\bstate-of-the-art ways\b/i.test(s)&&/\b(?:summari[sz]e|review)\b/i.test(s))t=t.replace(/最先进的?方式/g,'已知方式');
+  if(/\bstreamflow\b/i.test(s))t=t.replace(/溪流(?!域)|流流(?!域)/g,'径流量');
+  if(/\b(?:push-off|gait|walking|plantarflexion|motor learning)\b/i.test(s)){
+    if(/\bpush-off\b/i.test(s))t=t.replace(/推(?:移|销|降|卸|出|开|离|进|动|脱|力|送)(?=再?训练|再?培训|重训|重新)/g,'蹬地').replace(/再培训协议|再培训方案/g,'再训练方案');
+    if(/\bmotor learning\b/i.test(s))t=t.replace(/电机学习/g,'运动学习').replace(/基于基于/g,'依据基于');
+    if(/\bplantarflexion angle\b/i.test(s))t=t.replace(/峰值(?:大蕉镜|大抛物|跖屈|足底屈曲)角度?/g,'峰值跖屈角');
+  }
+  if(/\bpsychological, mental, and social\b/i.test(s))t=t.replace(/心理[,，、]\s*心理/g,'心理、精神');
+  if(/\b(?:GLOFs?|lake outbursts?)\b/i.test(s))t=t.replace(/湖泊爆发|湖泊喷发/g,'湖泊溃决');
+  if(/\b(?:glacier|ice-dammed|outbursts?)\b/i.test(s)){
+    const literal=s.match(/\b([A-Z][a-z]{2,30} Lake)\b/);
+    if(literal)t=t.replace(/(?:荒凉|荒芜)湖/g,()=>literal[1]);
+  }
+  if(/\bfloor-based\b/i.test(s))t=t.replace(/基于地板的/g,'位于地面的');
+  if(/\b(?:head orientation|holographic objects)\b/i.test(s))t=t.replace(/位于地面的现实世界和全息物体/g,'地面上的实物和全息物体').replace(/观看和与(.{2,22}?)(?:相互作用|交互)/g,'观看$1并与之交互').replace(/经历了全息物体/g,'观察全息物体时').replace(/头部方向/g,'头部朝向');
+  if(/\bdialects?\b/i.test(s))t=t.replace(/方言方言/g,'方言');
+  if(/\bnival (?:river )?basins?\b/i.test(s))t=t.replace(/原始河(?:流|径流量)?流?域|尼瓦尔河流域|原始流域/g,'融雪补给型流域');
+  if(/\bsnow water equivalent\b/i.test(s))t=t.replace(/雪水当量|雪水等值|积雪当量/g,'雪水当量');
+  if(/\b(?:machine translation|MT|decoding|language models?)\b/i.test(s))t=t.replace(/再培训/g,'重新训练').replace(/非目标翻译|离题翻译|脱靶翻译/g,'目标语言错误');
+  if(/\blight curves?\b/i.test(s))t=t.replace(/光曲线/g,'光变曲线').replace(/集成光变曲线/g,'合成光变曲线');
+  if(/\bmental rotation\b/i.test(s))t=t.replace(/心理轮换|心理轮班|精神旋转|智力旋转/g,'心理旋转');
+  if(/\bpetrography\b/i.test(s))t=t.replace(/薄切片的岩层图|薄片岩相学|薄片岩石学/g,'薄片岩相分析');
+  if(/\b(?:cabbage white|Pieris rapae)\b/i.test(s))t=t.replace(/白菜白蝴蝶|卷心菜白蝴蝶|卷心菜白蝶|白色卷心菜蝴蝶/g,'菜粉蝶');
+  if(/\bApis cerana\b/.test(s))t=t.replace(/(?<!东方)蜜蜂(?=\s*[(（]Apis cerana)/g,'东方蜜蜂');
+  if(/\bhealth-related fitness\b/i.test(s))t=t.replace(/与健康相关的(?:健康|健身)/g,'健康相关体适能');
+  if(/\b(?:planned trial|protocol for)\b/i.test(s))t=t.replace(/计划在计划中的试验中/g,'方案能否在拟开展的试验中').replace(/协议/g,'方案');
+  if(/\b(?:cortical responses?|expectation violations?)\b/i.test(s))t=t.replace(/预期预期偏差/g,'预期偏差').replace(/皮质反应/g,'皮层反应');
+  if(/\b(?:machine translation|MT|decoding|language models?)\b/i.test(s))t=t.replace(/大量多语言模型/g,'大规模多语言模型').replace(/脱靶机翻译/g,'机器翻译的目标语言错误').replace(/源[–-]反向/g,'源文对比').replace(/语言对流解码/g,'语言对比解码');
+  if(/\blight curves?\b/i.test(s)&&/\belk\b/i.test(s))t=t.replace(/麋鹿/g,'elk').replace(/混合光度测量/g,'混叠测光数据').replace(/单个来源/g,'单个光源');
+  const province=s.match(/in the ([A-Z][a-z]+) Province \(([A-Z][a-z]+)\)/);
+  if(province&&/\brecovered\b/i.test(s))
+    t=t.replace(/在([\u3400-\u9fff]{2,9})[（(]\1[)）]恢复/g,(_,country)=>'在'+country+province[1]+'地区出土');
+  if(/\bhampering inter-site comparisons\b/i.test(s)){
+    t=t.replace(/出因值|派生值/g,'推算值').replace(/场间比较/g,'不同地点间的比较').replace(/传感器精确率/g,'传感器精度');
+    if(/of the derived values and their (?:use|usage) at unmeasured sites\.$/i.test(s))
+      t=t.replace(/阻碍了.{8,70}比较。$/,'既妨碍了不同地点之间的推算值比较，也限制了这些数值在未测地点的应用。');
+  }
+  if(/\bdistribution shifts?\b/i.test(s))t=t.replace(/分布移位|分布转移|分布转变|分配转变/g,'分布偏移').replace(/分布偏移缺乏稳健性/g,'应对分布偏移的稳健性不足');
+  if(/\bwakes?\b/i.test(s)&&/\b(?:rotor|turbines?|aerodynamic\w*|turbulence|downstream|vortices)\b/i.test(s))
+    t=t.replace(/唤醒|觉醒|尾迹/g,'尾流').replace(/尾流开发/g,'尾流演化');
+  if(/\bfloating (?:wind )?turbines?\b/i.test(s))t=t.replace(/浮动风力涡轮机/g,'浮式风力机');
+  if(/\bon the wake of\b/i.test(s)&&/\bturbine\b/i.test(s))t=t.replace(/风力机的影响/g,'风力机尾流的影响');
+  if(/\bfield campaigns?\b/i.test(s)&&/\b(?:observation|calibration|measurement|instrument|lidar|radar)\w*/i.test(s))
+    t=t.replace(/实地(?:运动|宣传|活动)/g,'外场观测');
+  if(/\bthermal diffusivity\b/i.test(s))t=t.replace(/热扩散(?!率|系数)/g,'热扩散率');
+  if(/\b(?:instrument|measurement|sampling|numerical)\b/i.test(s))
+    t=t.replace(/错误评估/g,'误差评估').replace(/传感器温度和位置的精确率/g,'传感器的测温和定位精度');
+  if(/\b(?:ocean|sea|eddies|currents?|wind stress)\b/i.test(s))
+    t=t.replace(/一般流通模型/g,'大尺度环流模型').replace(/海水积水的体积/g,'海水团的累积体积').replace(/涡流/g,'涡旋').replace(/表面风力/g,'海面风应力').replace(/局部和远程表面热量/g,'局地和远端的海表热量');
+  if(/\bforward model(?:ing|ling)?\b/i.test(s))t=t.replace(/向前建模|前向建模/g,'正向建模');
+  const software=s.match(/^([a-z][\w.+-]{2,26}) is an? \w+ (?:package|library|toolkit)\b/);
+  if(software)t=t.replace(/^[a-z][\w.+-]+(?= 是)/,()=>software[1]);
+  if(/\bresisted sprint training\b/i.test(s))t=t.replace(/(?:抵制|抵抗|阻力)冲刺训练/g,'抗阻冲刺训练');
+  if(/\b(?:sprint|agility|soccer)\b/i.test(s))t=t.replace(/改变方向的表现/g,'变向表现').replace(/COD性能/g,'变向（COD）表现');
+  if(/\blive[,]? online\b/i.test(s))t=t.replace(/现场在线|在线在线/g,'实时在线');
+  if(/\bwaitlist control\b/i.test(s))t=t.replace(/候补对照/g,'等候名单对照');
+  if(/\b(?:graph neural networks?|fully connected networks?)\b/i.test(s))
+    t=t.replace(/图形神经网络/g,'图神经网络').replace(/完全连接的网络/g,'全连接网络');
+  if(/\b(?:violations? of expectations?|expectations?[’']? violations?)\b/i.test(s))
+    t=t.replace(/严重违规行为|严重侵犯/g,'严重偏离预期').replace(/期望侵犯|预期侵犯|违规行为|违规/g,'预期偏差').replace(/预期预期偏差/g,'预期偏差').replace(/预期偏差的程度/g,'预期偏差程度').replace(/测量为EEG/g,'用EEG测量');
+  if(/\bnaturalistic music listening\b/i.test(s))t=t.replace(/自然主义音乐聆听/g,'自然聆听音乐');
+  if(/\b(?:Asian honey bee|Apis cerana)\b/i.test(s))t=t.replace(/亚洲东方蜜蜂/g,'东方蜜蜂');
+  if(/\bnon-chronic conditions\b/i.test(s))t=t.replace(/非长期条件|非慢性条件/g,'非慢性疾病');
+  if(/\b(?:existing|previous|prior) reviews\b/i.test(s))t=t.replace(/现有审查/g,'现有综述');
+  if(/\bscoping review\b/i.test(s))t=t.replace(/范围审查|范围回顾/g,'范围综述');
+  if(/\bpatient outcomes\b/i.test(s))t=t.replace(/患者预后/g,'患者结局');
+  if(/\bdialects?|dialectal\b/i.test(s)&&/\b(?:MT|languages?|translation|varieties|NLP)\b/i.test(s))
+    t=t.replace(/辩证(?:的)?/g,'方言').replace(/品种|方言变化/g,'语言变体').replace(/弹性/g,'稳健性').replace(/方言语言变体/g,'方言变体').replace(/跨语言语言变体/g,'不同语言变体间');
+  if(/\b(?:gaps? in (?:the )?knowledge|knowledge gaps?)\b/i.test(s))t=t.replace(/潜在的?差距/g,'潜在的知识缺口');
+  if(/\btens of thousands\b/i.test(s)&&!/\bhundreds? of thousands\b/i.test(s))t=t.replace(/数十万/g,'数万');
+  return t.replace(/能否([^？?。]+)吗[?？]$/,'能否$1？').replace(/\?$/,'？');
+}
+// A model can turn "how are X and Y related?" into "does Y increase X?".
+// Localize the two nominal operands independently and keep the relation fixed.
+async function relationChinese(s,translate,field){
+  const corpus=s.match(/^To (?:alleviate|address|resolve) this (?:issue|problem), we (?:compile|construct|create) and release ([A-Za-z0-9-]+), a contrastive (dialectal|multilingual) benchmark encompassing (\d+) (?:different )?(?:variations|variants) from (\w+) (?:different )?languages\.$/i);
+  if(corpus){
+    const n=({one:'一',two:'两',three:'三',four:'四',five:'五',six:'六',seven:'七',eight:'八',nine:'九',ten:'十',eleven:'十一',twelve:'十二'})[corpus[4].toLowerCase()]||Number(corpus[4]);
+    if(n)return '为解决这一问题，我们构建并发布了'+(corpus[2]==='dialectal'?'方言':'多语言')+'对比评测基准 '+corpus[1]+'，覆盖'+n+'种语言的'+corpus[3]+'种变体。';
+  }
+  const service=s.match(/^(How efficiently are (?:public )?(.{2,34}) warnings communicated|We evaluate the efficiency of warnings) by (?:the )?([A-Z]{2,10}) on the website ([\w.-]+\.[a-z]{2,8})[?.]$/);
+  if(service){
+    const channel=service[3]+' 通过 '+service[4]+' 网站';
+    if(!service[2])return '我们评估了 '+channel+'发布预警的效果。';
+    return channel+(/are public /.test(s)?'向公众':'')+'传达'+await noun(service[2])+'预警的效果如何？';
+  }
+  const age=s.match(/^What is the association between (.{4,78}?) and (.{3,65}?) in (adults|children|adolescents|participants|patients) aged (\d+)[–-]+(\d+) years\?$/i);
+  if(age){
+    const population={adults:'成年人',children:'儿童',adolescents:'青少年',participants:'受试者',patients:'患者'}[age[3].toLowerCase()];
+    return '在'+age[4]+'～'+age[5]+'岁的'+population+'中，'+await noun(age[1])+'与'+await noun(age[2])+'有何关联？';
+  }
+  const removal=s.match(/^In (.{3,50}?), does (.{4,78}?) (increase|decrease|improve) after removal of the (.{4,100})\?$/i);
+  if(removal){
+    const direction={increase:'增大',decrease:'减小',improve:'改善'}[removal[3].toLowerCase()];
+    return await noun(removal[1])+'移除'+await noun(removal[4])+'后，'+await noun(removal[2])+'是否'+direction+'？';
+  }
+  const dated=s.match(/^What is the (function|purpose|role) of (.{3,95}) of the (\d+)(?:st|nd|rd|th)[–-](\d+)(?:st|nd|rd|th) (millennia|centuries) (BC|BCE|AD|CE) in the ([A-Z][a-z]+) Province \(([A-Z][a-z]+)\)\?$/);
+  if(dated){
+    const [,kind,item,start,end,unit,era,place,country]=dated;
+    return await noun(country)+' '+place+' 地区'+(/^B/.test(era)?'公元前':'公元')+'（'+era+'）第'+start+'-'+end+(unit==='millennia'?'千纪':'世纪')+'的'+await noun(item)+'有何'+(kind==='role'?'作用':'用途')+'？';
+  }
+  const contrast=s.match(/^Can ((?:Source|Language|Target|Context|Domain)-Contrastive) and ((?:Source|Language|Target|Context|Domain)-Contrastive) Decoding (mitigate|reduce|prevent) (.+?) and Off-target Machine Translation\?$/i);
+  if(contrast){
+    const name=t=>({source:'源文',target:'目标端',language:'语言',context:'上下文',domain:'领域'})[t.toLowerCase().split('-')[0]];
+    return name(contrast[1])+'对比解码和'+name(contrast[2])+'对比解码能否'+(/^prevent/i.test(contrast[3])?'避免':'减少')+'机器翻译中的'+await noun(contrast[4])+'和目标语言错误？';
+  }
+  const predictor=s.match(/^(?:this (?:study|work|paper)|we) aimed to (?:explore|assess|determine|test) (?:if|whether) (.{4,72}?) is a significant predictor of (.{3,75}?) compared (?:with|to) (.{5,76}) associated with \2\.$/i);
+  if(predictor){
+    const [factor,outcome,others]=await Promise.all(predictor.slice(1).map(noun));
+    return '本研究旨在考察，与'+others+'（均与'+outcome+'相关）相比，'+factor+'能否显著预测'+outcome+'。';
+  }
+  const degree=s.match(/^During (.{3,62}), do (.{3,60}) vary with the degree of (.{3,80})\?$/i);
+  if(degree){
+    const [when,what,variable]=await Promise.all(degree.slice(1).map(noun));
+    return '在'+when+'过程中，'+what+'是否随'+variable+'的程度而变化？';
+  }
+  const comparison=s.match(/^(?:Using (.{4,104}?) as examples, I investigated how (.{5,110}?) (?:affected|influenced) (.{5,115})\.|What is the association between (.{6,110}? (?:within and surrounding|inside and outside) .{3,36}?) and (.{5,115})\?)$/i);
+  if(comparison){
+    const [x,y]=await Promise.all([comparison[2]||comparison[4],comparison[3]||comparison[5]].map(noun));
+    return comparison[1]?'本研究以'+await noun(comparison[1])+'为例，考察'+x+'对'+y+'的影响。':x+'与'+y+'有何关联？';
+  }
+  const change='(increases?|decreases?|changes?) in ([a-z -]{3,60}?)';
+  const m=s.match(new RegExp('^How are '+change+' related to '+change+'(?: during ([a-z -]{3,42}))?(?: in ([A-Z][A-Za-z -]{2,40}))?[?]$','i'));
+  const gap=s.match(/^The contribution of (increases?|decreases?|changes?) in ([a-z -]{3,60}(?: \([A-Z]{1,8}\))?) to (increases?|decreases?|changes?) in ([\w -]{1,35}) during ([a-z -]{3,40}) remains poorly quantified\.$/i);
+  const parts=m||gap;
+  if(!parts)return;
+  const changeWord=k=>/^increase/i.test(k)?'增加':/^decrease/i.test(k)?'减少':'变化';
+  async function noun(raw){
+    if(!raw)return '';
+    if(/^[A-Z]{1,8}$/.test(raw))return raw;
+    const symbol=raw.match(/ \([A-Z]{1,8}\)$/)?.[0]||'';
+    const name=raw.slice(0,raw.length-symbol.length);
+    const k=name.toLowerCase();
+    const terms={'peak plantarflexion angle':'峰值跖屈角','plantarflexion angle':'跖屈角','peak dorsiflexion angle':'峰值背屈角','well-being':'福祉','hallucinations':'幻觉','healthy participants':'健康受试者','streamflow':'径流量'};
+    if(terms[k])return terms[k]+symbol;
+    const device=k.match(/^(simple, )?(low-cost )?(push-off|gait|balance) (?:re)?training (device|protocol)$/);
+    if(device)return (device[1]?'简易':'')+(device[2]?'低成本':'')+({gait:'步态',balance:'平衡','push-off':'蹬地'})[device[3]]+(k.includes('retraining')?'再训练':'训练')+(device[4]==='device'?'装置':'方案')+symbol;
+    const value=modelText(await translate(name,'en')).replace(/[。.]+$/,'');
+    if(!/[\u3400-\u9fff]/.test(value))throw validation('target','Untranslated operand');
+    return (/\bevapotranspiration\b/i.test(name)?value.replace(/蒸发(?:散)?(?:量)?|蒸散率/g,'蒸散量').replace(/集水(?:口)?(?=实际)/g,'流域'):value)+symbol;
+  }
+  const [a,b,time,place]=await Promise.all([parts[2],parts[4],parts[5],parts[6]].map(noun));
+  const subject=a+changeWord(parts[1]),outcome=b+changeWord(parts[3]);
+  return place+time+(time?'，':'')+(gap?subject+'对'+outcome+'的贡献尚未得到充分量化。':subject+'与'+outcome+'有何关联？');
+}
 export async function mapChinese(source,translate,{keepLatinNames=false,field='auto'}={}){
   field=resolveField(field,source);
   const han=/[\u3400-\u9fff]/u;
@@ -472,7 +688,11 @@ export async function mapChinese(source,translate,{keepLatinNames=false,field='a
   }
   const parts=[];
   for(const s of sentences(source)){
-    let result=await translatePassage(s,'en',translate,{field});
+    const relation=await relationChinese(s,translate,field).catch(error=>{
+      if(error.stage==='validation')return null; // Validate the complete sentence below.
+      throw error;
+    });
+    let result=await translatePassage(s,'en',relation?async()=>relation:translate,{field});
     if(result.warnings.length||!han.test(result.text)){
       if(translate.withTerms){
         const pieces=[];let end=0;
@@ -506,7 +726,7 @@ export async function mapChinese(source,translate,{keepLatinNames=false,field='a
       localized=localized.replaceAll(name,zh);
     }
     if(/\bOMVs\b/.test(s)&&/\b(?:outer membrane vesicles|bacteri\w*|(?:A\.|Acinetobacter) baumannii|(?:E\.|Escherichia) coli)\b/i.test(s)&&!localized.includes('外膜囊泡'))localized=localized.replace(/\bOMVs\b/g,'外膜囊泡（OMVs）');
-    parts.push(localized.replace(/(?<=[\u3400-\u9fff]),\s*|\s+,\s*|,\s+(?=[A-Z\u3400-\u9fff])/g,'，')
+    parts.push(contextualChinese(s,localized).replace(/(?<=[\u3400-\u9fff]),\s*|\s+,\s*|,\s+(?=[A-Z\u3400-\u9fff])/g,'，')
       .replace(/\s+([，。、；：）])/g,'$1').replace(/([（，、])\s+/g,'$1')
       .replace(/(?<=[\u3400-\u9fff])\s*[-–]\s*(?=[\u3400-\u9fff])/g,'–')
       .replace(/\(\s*(图\s*S?\d+[a-z]?)\s*\)/gi,'（$1）')

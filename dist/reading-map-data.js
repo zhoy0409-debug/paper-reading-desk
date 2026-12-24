@@ -5,7 +5,7 @@
   'use strict';
   const questions=typeof module==='object'&&module.exports?require('./reading-question.js'):globalThis.ReadingQuestion;
   const intent=typeof module==='object'&&module.exports?require('./research-intent.js'):globalThis.ResearchIntent;
-  const clean=s=>String(s??'').replace(/\s+/g,' ').replace(/(\p{Ll})-\s+(?!(?:and|or|to)\b)(?=\p{Ll})/gu,'$1').trim();
+  const clean=s=>String(s??'').replace(/\s+/g,' ').replace(/(\p{Ll})- (?=(?:based|delivered|guided|driven|level|related|controlled|specific|induced|dependent|assisted|reported|term|sized|wide)\b)/gu,'$1-').replace(/(\p{Ll})-\s+(?!(?:and|or|to)\b)(?=\p{Ll})/gu,'$1').trim();
   const BREAK=/(?<!\b(?:et al|Fig|Figs|Eq|Sec|e\.g|i\.e|cf|vs|Dr|No|approx|\p{Lu}))[.!?](?=\s+(?:[\p{Lu}(\u3400-\u9fff]|\d+(?:\.\d+)?\s*%))|[。！？]/u;
   const publicationLine=/^(?:©|copyright\b|open access$|(?:edited|reviewed) by\b|\*?correspondence\b|(?:received|revised|accepted|published)\s*(?:[:：]|\d)|citation(?:$| for the original)|(?:downloaded from|doi)\s*[:：]|https?:\/\/|(?:department|division|faculty) of\b)|^\S+@\S+$|\bfrontiersin\.org\s*\d*$/i;
   const rights=/\bcopyright\b|creative\s*commons|\ball rights reserved\b|\b(?:published|distributed|licensed) under (?:the terms|an? .*licen[cs]e)|\b(?:use|distribution|reproduction)\b.{0,65}\b(?:is |are )?(?:permitted|prohibited)\b|\b(?:permission under this licen[cs]e|comply with these terms|when citing this work)\b|知识共享许可|版权所有|未经许可.{0,18}(?:转载|复制)/i;
@@ -42,6 +42,12 @@
     };
     for(const r of articleRows(rows)){
       let t=clean(r.text);
+      if(!r.fig&&/^[–—•-]\s*(?:How|What|Which|Why|Does|Do|Can|Is|Are)\s/.test(t)){
+        flush();t=t.replace(/^[–—•-]\s*/,'');
+      }
+      if(!r.fig&&/^[•●▪]\s*We (?:benchmark|evaluate|compare|test|introduce|propose|present)\b/.test(t)){
+        flush();t=t.replace(/^[•●▪]\s*/,'');
+      }
       // A raised, isolated reference immediately after a full stop belongs to
       // the preceding sentence. PaperCitations resolves it from that suffix.
       // Do not discard numeric lines without this geometric evidence.
@@ -55,6 +61,8 @@
       }
       // An inline abstract may follow an author block without a sentence break.
       // Split there so that page, heading and author affiliations stay separate.
+      // Some publishers run the abstract straight after the last affiliation.
+      if(!r.fig&&r.page<=2&&/^(?:This (?:paper|study|article|review) (?:examines|investigates|assesses|evaluates|explores|reviews|presents|aims)|(?:Here,? |In this (?:study|paper),? )we (?:examine|propose|present|investigate|aim))\b/.test(t)&&buf&&!/[.!?]$/.test(buf))flush();
       if(r.page<=3&&/^(?:Abstract|ABSTRACT|Summary|SUMMARY|摘要|English abstract)(?:\s*[:：.]\s*|\s+(?=[\p{Lu}\u3400-\u9fff])|$)/u.test(t)&&!r.fig){
         flush();part='';section='abstract';t=t.replace(/^(?:abstract|summary|摘要|English abstract)\s*[:：.]?\s*/i,'');
         if(!t)continue;
